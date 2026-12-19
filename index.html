@@ -3,6 +3,8 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffd6e4">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,6 +38,8 @@
   .top .pig { width: 44px; height: 44px; animation: bob 3s ease-in-out infinite; }
   .top b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.2px; }
   .top small { color: var(--muted); font-size: 12px; }
+  .top small.sync::after { content: ' · syncing…'; color: var(--accent-dk); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
   @keyframes bob { 50% { transform: translateY(-3px) rotate(-3deg); } }
 
   /* tháng */
@@ -609,6 +613,7 @@ document.addEventListener('click', async e => {
     if (!confirm('Delete this transaction from the Google Sheet?')) return;
     try {
       const r = await call('deleteEntry', del.dataset.del);
+      S.writes = (S.writes || 0) + 1;
       S.recent = S.recent.filter(t => t.id !== del.dataset.del);
       Object.values(S.months).forEach(m => { if (m.txs) m.txs = m.txs.filter(t => t.id !== del.dataset.del); });
       setMonth(r.month); renderRecent(); renderAll(); toast('Deleted 🐷');
@@ -685,6 +690,7 @@ $('fDate').addEventListener('change', renderDrafts);
 
 /** Sau khi lưu: cập nhật tháng hiện tại (server trả về) và bỏ cache các tháng khác bị ảnh hưởng. */
 function afterSave(txs, month) {
+  S.writes = (S.writes || 0) + 1;
   setMonth(month);
   txs.forEach(t => { const ym = String(t.date).slice(0, 7); if (ym !== month.ym) delete S.months[ym]; });
   if (!S.months[S.ym]) goMonth(S.ym); else renderAll();
@@ -806,20 +812,43 @@ $('btnSaveScan').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- khởi động
+// Lần mở sau: hiện ngay dữ liệu lưu trên máy từ lần trước, rồi tải bản mới ở nền
+const CACHE_KEY = 'piggyCache1';
+function applyInit(d) {
+  S.cats = d.categories; S.recent = d.recent; S.ai = d.ai;
+  S.M = Guess.build(d.history, d.categories);
+  S.months = {};
+  (d.months || []).forEach(setMonth);
+  if (d.months && d.months[0]) { const keep = S.ym && S.ym !== S.cur && S.months[S.ym]; S.cur = d.months[0].ym; if (!keep) S.ym = S.cur; }
+  renderRecent(); renderAll(); renderDrafts();
+  $('btnPhoto').textContent = S.ai ? '📷 Take / choose a photo' : '📷 Scanning needs an API key (see guide)';
+}
+function syncing(on) { $('greet').classList.toggle('sync', on); }
 (async function init() {
   $('fDate').value = today();
   S.cur = S.ym = today().slice(0, 7);
-  renderPay(); renderAll();
+  renderPay();
   $('greet').textContent = GREETS[new Date().getDate() % GREETS.length];
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
+  if (cached && cached.categories) { try { applyInit(cached); } catch (e) { cached = null; } }
+  if (!cached) renderAll();
+  syncing(true);
   try {
-    const d = await call('getInitData');
-    S.cats = d.categories; S.recent = d.recent; S.ai = d.ai;
-    S.M = Guess.build(d.history, d.categories);
-    (d.months || []).forEach(setMonth);
-    if (d.months && d.months[0]) S.cur = S.ym = d.months[0].ym;
-    renderRecent(); renderAll(); renderDrafts();
-    if (!S.ai) $('btnPhoto').textContent = '📷 Scanning needs an API key (see guide)';
-  } catch (e) { $('home').innerHTML = `<div class="card">${emptyPig('Oops: ' + esc(e.message))}</div>`; toast(e.message, true); }
+    let d, w;
+    for (let i = 0; i < 3; i++) { // nếu vừa lưu/xoá trong lúc đang tải thì tải lại để không mất khoản mới
+      w = S.writes || 0;
+      d = await call('getInitData');
+      if ((S.writes || 0) === w) break;
+    }
+    applyInit(d);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+  } catch (e) {
+    if (/invalid|key/i.test(e.message)) { try { localStorage.removeItem(CACHE_KEY); } catch (x) {} cached = null; }
+    if (cached) toast('Showing saved data · ' + e.message, true);
+    else { $('home').innerHTML = `<div class="card">${emptyPig('Oops: ' + esc(e.message))}</div>`; toast(e.message, true); }
+  }
+  syncing(false);
 })();
 </script>
 </body>
