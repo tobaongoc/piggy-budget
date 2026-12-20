@@ -267,6 +267,10 @@ const Guess = (() => {
     'Salary': ['luong', 'salary', 'stipend'],
     'Transfer money to Vietnam': ['gui ve nha', 'chuyen ve vn', 'gui me', 'gui bo'],
     'Freelance Work': ['tiktok', 'tiktoklite', 'tiktok lite'],
+    'Lend money': ['cho muon', 'lend', 'lent', 'owes'],
+    'Borrow money': ['vay', 'di vay', 'borrow', 'borrowed'],
+    'Collect debt': ['tra lai', 'paid back', 'pay back', 'repaid'],
+    'Personal Loans': ['tra no', 'pay off'],
   };
 
   function build(history, categories) {
@@ -366,7 +370,7 @@ const S = { cats: {}, M: null, recent: [], ai: false, pay: '', aiCache: {}, over
 const TYPE_VI = { 'Income': 'Income', 'Fixed Expenses': 'Fixed', 'Variable Expenses': 'Variable', 'Savings': 'Savings', 'Debts': 'Debts / lending' };
 const PAYS = [['', 'Card'], ['Point', 'Point'], ['Voucher', 'Voucher'], ['Cash', 'Cash']];
 const CONF_VI = { high: 'sure', medium: 'likely', low: 'unsure', ai: 'AI guess', manual: 'your pick' };
-const CARRY = 'Left from last month', COLLECT = 'Collect debt';
+const CARRY = 'Left from last month', COLLECT = 'Collect debt', BORROW = 'Borrow money';
 const OUT_TYPES = ['Fixed Expenses', 'Variable Expenses', 'Savings', 'Debts'];
 const COLORS = ['#f48fb1', '#ffc77d', '#8fc3f0', '#c79be0', '#7fd1c1', '#ffa98f', '#a8d99a', '#d9c7cf'];
 const ICONS = [['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'], ['Gas', '🔥'], ['Internet', '🌐'], ['Mobile phone', '📱'],
@@ -374,7 +378,7 @@ const ICONS = [['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'],
   ['Eating out', '🍜'], ['Coffee', '☕'], ['Household', '🧴'], ['Personal care', '💄'], ['Entertainment', '🎬'], ['Study', '📚'],
   ['Gift', '🎁'], ['Hospital', '💊'], ['Handmade', '🧶'], ['Travel', '✈️'], ['Freelance Work - buy', '🧾'], ['Salary', '💼'],
   ['Bonus', '🎉'], ['Freelance', '💻'], ['Tax Refund', '🏛️'], ['Purchase Refund', '↩️'], ['Price differential', '📈'],
-  ['Collect debt', '🤝'], ['Left from last month', '📦'], ['Lend money', '🤲'], ['Loans', '💳'], ['Fund', '🐷'], ['Savings', '🐷']];
+  ['Collect debt', '🤝'], ['Borrow money', '🙏'], ['Left from last month', '📦'], ['Lend money', '🤲'], ['Loans', '💳'], ['Fund', '🐷'], ['Savings', '🐷']];
 const PIG_SVG = '<svg class="pig" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14 L22 22 L10 26 Z" fill="#f6a3c0"/><path d="M52 14 L42 22 L54 26 Z" fill="#f6a3c0"/><ellipse cx="32" cy="36" rx="23" ry="20" fill="#ffc8da"/><circle cx="22" cy="31" r="2.6" fill="#4b3440"/><circle cx="42" cy="31" r="2.6" fill="#4b3440"/><circle cx="23" cy="30" r=".9" fill="#fff"/><circle cx="43" cy="30" r=".9" fill="#fff"/><circle cx="16" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><circle cx="48" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><ellipse cx="32" cy="42" rx="9" ry="6.5" fill="#f6a3c0"/><ellipse cx="29" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/><ellipse cx="35" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/></svg>';
 const emptyPig = msg => `<div class="empty-pig">${PIG_SVG}${msg}</div>`;
 const GREETS = ['Oink! Let\'s check your piggy bank', 'Every won counts 🐷', 'Feed the piggy, not the shops 🐽', 'Hi! Ready to log today?'];
@@ -386,8 +390,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const icon = c => (ICONS.find(([k]) => String(c).indexOf(k) === 0) || ICONS.find(([k]) => String(c).indexOf(k) >= 0) || [0, '•'])[1];
 const nice = c => String(c).replace(/\s*\(.*\)\s*$/, '');
 const typeOfTx = t => (S.M && S.M.typeOf[t.category]) || String(t.type || '').trim();
-/** in: thu nhập thật · collect: thu nợ · carry: mang sang · out: chi ra */
-const kind = t => t.category === CARRY ? 'carry' : t.category === COLLECT ? 'collect' : typeOfTx(t) === 'Income' ? 'in' : 'out';
+/** in: thu nhập thật · collect: thu nợ hoặc đi vay (tiền vào, không phải thu nhập) · carry: mang sang · out: chi ra */
+const kind = t => t.category === CARRY ? 'carry' : t.category === COLLECT || t.category === BORROW ? 'collect' : typeOfTx(t) === 'Income' ? 'in' : 'out';
 
 // Hai cách chạy:
 //  - trong Apps Script (…/exec?k=…): server điền mã vào __APP_KEY__, gọi qua google.script.run
@@ -479,10 +483,10 @@ function renderAll() {
 // ---------------------------------------------------------------- tổng quan
 // Tiền người khác trả nợ (Collect debt) là tiền vào riêng: không tính là thu nhập, cũng không trừ vào "Spent".
 // Số còn lại vẫn như cũ (= Summarize): mang sang + thu + thu nợ − chi (gồm cả cho mượn / trả nợ).
-function grossSpent(m) { return m.spent + (m.collected || 0); }
+function grossSpent(m) { return m.spent + (m.collected || 0) + (m.borrowed || 0); }
 function renderHome(m) {
   const st = stats(m);
-  const spent = grossSpent(m), income = m.income, repaid = m.collected || 0;
+  const spent = grossSpent(m), income = m.income, repaid = (m.collected || 0) + (m.borrowed || 0);
   const rate = income + repaid > 0 ? Math.round((income + repaid - spent) / (income + repaid) * 100) : null;
   const planned = (m.lines || []).filter(l => l.type === 'Fixed Expenses' || l.type === 'Variable Expenses').reduce((a, l) => a + l.planned, 0);
   const living = m.byType['Fixed Expenses'] + m.byType['Variable Expenses'];
@@ -494,7 +498,7 @@ function renderHome(m) {
     <div class="tiles">
       <div class="tile in"><small>💰 Income</small><b class="num">+${won(income)}</b></div>
       <div class="tile out"><small>🛍️ Spent</small><b class="num">−${won(spent)}</b></div>
-    </div>${repaid ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(repaid)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
+    </div>${m.collected ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(m.collected)} ₩</b> (not income)</div>` : ''}${m.borrowed ? `<div class="muted repaid">🙏 Borrowed <b class="num" style="color:var(--in)">+${won(m.borrowed)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   if (m.isCurrent && planned > 0) {
     const pct = Math.min(100, living / planned * 100), over = living > planned;
     h += `<div class="card"><h2>🎯 Monthly budget</h2>
@@ -522,7 +526,7 @@ function renderHome(m) {
       if (m.byType['Savings']) extra.push('Savings ' + won(m.byType['Savings']));
       if (m.byType['Debts']) extra.push('Debts / lending ' + won(m.byType['Debts']));
       if (extra.length) h += `<div class="foot">Not in the chart: ${extra.join(' · ')} ₩ (still counted in "Spent" above)</div>`;
-    } else if (m.collected) h += `<div class="foot">Debt repaid to you (${won(m.collected)} ₩) is shown separately, not as income.</div>`;
+    } else if (m.collected || m.borrowed) h += `<div class="foot">${[m.collected ? 'Debt repaid to you ' + won(m.collected) + ' ₩' : '', m.borrowed ? 'Borrowed ' + won(m.borrowed) + ' ₩' : ''].filter(Boolean).join(' · ')}: shown separately, not as income.</div>`;
   }
   h += '</div>';
   // lịch
@@ -593,7 +597,7 @@ function txHtml(t) {
 }
 function renderList(m) {
   const st = stats(m);
-  $('listSum').innerHTML = `<div class="sum3"><div><small>Income${m.collected ? ` <span style="color:var(--in)">+${won(m.collected)} repaid</span>` : ''}</small><b class="num" style="color:var(--in)">+${won(m.income)}</b></div>
+  $('listSum').innerHTML = `<div class="sum3"><div><small>Income${m.collected ? ` <span style="color:var(--in)">+${won(m.collected)} repaid</span>` : ''}${m.borrowed ? ` <span style="color:var(--in)">+${won(m.borrowed)} borrowed</span>` : ''}</small><b class="num" style="color:var(--in)">+${won(m.income)}</b></div>
     <div><small>Spent</small><b class="num" style="color:var(--out)">−${won(grossSpent(m))}</b></div>
     <div><small>Left</small><b class="num" style="color:${m.left < 0 ? 'var(--out)' : 'var(--ink)'}">${won(m.left)}</b></div></div>`;
   $('listFilter').innerHTML = S.filter ? `<span class="filter">${icon(S.filter)} ${esc(nice(S.filter))}<button data-clear aria-label="Clear filter">×</button></span>` : '';
