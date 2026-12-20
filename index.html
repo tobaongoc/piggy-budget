@@ -65,6 +65,7 @@
   .tile small { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
   .tile b { font-size: 16px; white-space: nowrap; font-weight: 800; }
   .tile.in b { color: var(--in); } .tile.out b { color: var(--out); }
+  .repaid { position: relative; z-index: 1; margin: 8px 70px 0 2px; font-size: 13px; }
 
   .bar { height: 10px; background: var(--card2); border-radius: 5px; overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #ffb3cd, var(--accent)); }
@@ -476,22 +477,24 @@ function renderAll() {
 }
 
 // ---------------------------------------------------------------- tổng quan
+// Tiền người khác trả nợ (Collect debt) là tiền vào riêng: không tính là thu nhập, cũng không trừ vào "Spent".
+// Số còn lại vẫn như cũ (= Summarize): mang sang + thu + thu nợ − chi (gồm cả cho mượn / trả nợ).
+function grossSpent(m) { return m.spent + (m.collected || 0); }
 function renderHome(m) {
   const st = stats(m);
-  const spent = m.spent, income = m.income;
-  const rate = income > 0 ? Math.round((income - spent) / income * 100) : null;
-  const tot = Math.max(1, income + Math.max(0, spent));
+  const spent = grossSpent(m), income = m.income, repaid = m.collected || 0;
+  const rate = income + repaid > 0 ? Math.round((income + repaid - spent) / (income + repaid) * 100) : null;
   const planned = (m.lines || []).filter(l => l.type === 'Fixed Expenses' || l.type === 'Variable Expenses').reduce((a, l) => a + l.planned, 0);
   const living = m.byType['Fixed Expenses'] + m.byType['Variable Expenses'];
   let h = `<div class="card hero">
     <div class="lbl"><span>🐷 Left in your piggy bank</span>${rate === null ? '' : `<span class="pill ${rate < 0 ? 'bad' : ''}">${rate < 0 ? 'Spent more than earned' : 'Saved ' + rate + '%'}</span>`}</div>
     <div class="big num ${m.left < 0 ? 'neg' : ''}">${m.left < 0 ? '−' : ''}${won(Math.abs(m.left))} ₩</div>
     <div class="muted">Carried over from last month ${won(m.carry)} ₩</div>
-    <div class="split"><i style="flex:${income};background:var(--in)"></i><i style="flex:${Math.max(0, spent)};background:var(--out)"></i>${income + spent <= 0 ? '<i style="flex:1;background:var(--card2)"></i>' : ''}</div>
+    <div class="split"><i style="flex:${income + repaid};background:var(--in)"></i><i style="flex:${Math.max(0, spent)};background:var(--out)"></i>${income + repaid + spent <= 0 ? '<i style="flex:1;background:var(--card2)"></i>' : ''}</div>
     <div class="tiles">
       <div class="tile in"><small>💰 Income</small><b class="num">+${won(income)}</b></div>
       <div class="tile out"><small>🛍️ Spent</small><b class="num">−${won(spent)}</b></div>
-    </div>${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
+    </div>${repaid ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(repaid)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   if (m.isCurrent && planned > 0) {
     const pct = Math.min(100, living / planned * 100), over = living > planned;
     h += `<div class="card"><h2>🎯 Monthly budget</h2>
@@ -517,9 +520,9 @@ function renderHome(m) {
     if (isOut) {
       const extra = [];
       if (m.byType['Savings']) extra.push('Savings ' + won(m.byType['Savings']));
-      if (m.debtsNet) extra.push('Debts / lending (net) ' + (m.debtsNet < 0 ? '−' : '') + won(Math.abs(m.debtsNet)));
+      if (m.byType['Debts']) extra.push('Debts / lending ' + won(m.byType['Debts']));
       if (extra.length) h += `<div class="foot">Not in the chart: ${extra.join(' · ')} ₩ (still counted in "Spent" above)</div>`;
-    } else if (m.collected) h += `<div class="foot">Debt collected (${won(m.collected)} ₩) is not counted as income.</div>`;
+    } else if (m.collected) h += `<div class="foot">Debt repaid to you (${won(m.collected)} ₩) is shown separately, not as income.</div>`;
   }
   h += '</div>';
   // lịch
@@ -590,8 +593,8 @@ function txHtml(t) {
 }
 function renderList(m) {
   const st = stats(m);
-  $('listSum').innerHTML = `<div class="sum3"><div><small>Income</small><b class="num" style="color:var(--in)">+${won(m.income)}</b></div>
-    <div><small>Spent</small><b class="num" style="color:var(--out)">−${won(m.spent)}</b></div>
+  $('listSum').innerHTML = `<div class="sum3"><div><small>Income${m.collected ? ` <span style="color:var(--in)">+${won(m.collected)} repaid</span>` : ''}</small><b class="num" style="color:var(--in)">+${won(m.income)}</b></div>
+    <div><small>Spent</small><b class="num" style="color:var(--out)">−${won(grossSpent(m))}</b></div>
     <div><small>Left</small><b class="num" style="color:${m.left < 0 ? 'var(--out)' : 'var(--ink)'}">${won(m.left)}</b></div></div>`;
   $('listFilter').innerHTML = S.filter ? `<span class="filter">${icon(S.filter)} ${esc(nice(S.filter))}<button data-clear aria-label="Clear filter">×</button></span>` : '';
   const cl = $('listFilter').querySelector('[data-clear]'); if (cl) cl.onclick = () => { S.filter = ''; renderList(m); };
