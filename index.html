@@ -17,7 +17,11 @@
 <style>
   :root {
     --bg: #fff6f9; --card: #ffffff; --card2: #fff0f5; --line: #f7dce6; --ink: #4b3440; --muted: #a8899a;
-    --in: #4fb89a; --in-soft: #e2f6ef; --out: #ee7096; --out-soft: #ffe4ec;
+    --in: #2e7d4f; --in-soft: #e2f2e8; --out: #c0443a; --out-soft: #fbe7e5;
+    /* cùng màu với sheet Dashboard */
+    --fix: #c75b12; --var: #c2477a; --sav: #2f6fb3; --bal: #8f1d1d;
+    --d-lent: #4f0b28; --d-loan: #6e1239; --d-back: #912c52; --d-borr: #b5507a;
+    --left-line: #f4a62a; --over: #f3c9c4;
     --accent: #f48fb1; --accent-dk: #e2628f; --accent-soft: #ffe3ee; --warn: #d9932b; --warn-soft: #fff1dc; --ai: #9b7fd1;
     --pig: #ffc8da; --pig-dk: #f6a3c0;
   }
@@ -55,7 +59,7 @@
   .hero .lbl { display: flex; justify-content: space-between; align-items: center; color: #9c6b80; font-size: 13px; font-weight: 700; }
   .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #fff; color: var(--accent-dk); white-space: nowrap; font-weight: 700; }
   .pill.bad { color: var(--out); }
-  .big { font-size: 34px; font-weight: 900; letter-spacing: -.5px; margin: 4px 0 2px; white-space: nowrap; color: #5a2f44; }
+  .big { font-size: 34px; font-weight: 900; letter-spacing: -.5px; margin: 4px 0 2px; white-space: nowrap; color: var(--bal); }
   .big.neg { color: var(--out); }
   .hero .muted { color: #a5788b; }
   .split { display: flex; gap: 4px; height: 8px; margin: 14px 0 12px; position: relative; z-index: 1; }
@@ -421,7 +425,8 @@ const PAYS = [['', 'Card'], ['Point', 'Point'], ['Voucher', 'Voucher'], ['Cash',
 const CONF_VI = { high: 'sure', medium: 'likely', low: 'unsure', ai: 'AI guess', manual: 'your pick' };
 const CARRY = 'Left from last month', COLLECT = 'Collect debt', BORROW = 'Borrow money';
 const OUT_TYPES = ['Fixed Expenses', 'Variable Expenses', 'Savings', 'Debts'];
-const COLORS = ['#f48fb1', '#ffc77d', '#8fc3f0', '#c79be0', '#7fd1c1', '#ffa98f', '#a8d99a', '#d9c7cf'];
+// cùng bảng màu với biểu đồ tròn trên Dashboard
+const COLORS = ['#c2477a', '#e07aa3', '#f0a9c6', '#c75b12', '#ee9a5c', '#f6c39d', '#7a4fb3', '#a98bd6', '#2f6fb3', '#7fa8dc', '#1e8e5a', '#79c79f'];
 const ICONS = [['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'], ['Gas', '🔥'], ['Internet', '🌐'], ['Mobile phone', '📱'],
   ['National insurance', '🩺'], ['Transfer money', '💸'], ['Transportation', '🚌'], ['Groceries support', '🧺'], ['Groceries', '🛒'],
   ['Eating out', '🍜'], ['Coffee', '☕'], ['Household', '🧴'], ['Personal care', '💄'], ['Entertainment', '🎬'], ['Study', '📚'],
@@ -942,17 +947,17 @@ function yearHtml(d) {
     ${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   const K = (ico, label, v, hint, cls) => `<div class="k"><small>${ico} ${label}</small><b class="num" style="color:${cls || 'var(--ink)'}">${v}</b><i>${hint}</i></div>`;
   h += `<div class="card"><h2>📌 All the numbers</h2><div class="ygrid" style="margin-top:10px">
-    ${K('🏠', 'Fixed', won(T.fixed), 'rent, bills, transfers', 'var(--out)')}
-    ${K('🛒', 'Variable', won(T.variable), 'avg ' + won(avg) + ' living cost / month', 'var(--out)')}
-    ${K('🐷', 'Savings', won(T.savings), 'put into savings funds')}
-    ${K('💳', 'Loans I repaid', won(T.loans), 'Personal + Student Loans')}
-    ${K('🤲', 'Lent out', won(T.lent), 'Lend money')}
-    ${K('🤝', 'Repaid to me', won(T.repaid), 'Collect debt (not income)', 'var(--in)')}
-    ${K('🙏', 'Borrowed', won(T.borrowed), 'Borrow money (not income)', 'var(--in)')}
+    ${K('🏠', 'Fixed', won(T.fixed), 'rent, bills, transfers', 'var(--fix)')}
+    ${K('🛒', 'Variable', won(T.variable), 'avg ' + won(avg) + ' living cost / month', 'var(--var)')}
+    ${K('🐷', 'Savings', won(T.savings), 'put into savings funds', 'var(--sav)')}
+    ${K('💳', 'Loans I repaid', won(T.loans), 'Personal + Student Loans', 'var(--d-loan)')}
+    ${K('🤲', 'Lent out', won(T.lent), 'Lend money', 'var(--d-lent)')}
+    ${K('🤝', 'Repaid to me', won(T.repaid), 'Collect debt (not income)', 'var(--d-back)')}
+    ${K('🙏', 'Borrowed', won(T.borrowed), 'Borrow money (not income)', 'var(--d-borr)')}
     ${K('📈', 'Income − living costs', signed(T.income - living, true), 'before savings & debts', T.income - living < 0 ? 'var(--out)' : 'var(--in)')}
   </div></div>`;
   h += `<div class="card"><h2>📊 Month by month</h2><div class="muted">Tap a month to open it</div>${yearChart(ms)}
-    <div class="legend"><span style="--c:var(--in)">Income</span><span style="--c:var(--out)">Money out</span><span style="--c:#5a2f44">Left</span></div>
+    <div class="legend"><span style="--c:var(--in)">Income</span><span style="--c:var(--out)">Money out</span><span style="--c:var(--left-line)">Left</span><span style="--c:var(--over)">Out &gt; income</span></div>
     <table class="mtable num"><tr><th>Month</th><th>In</th><th>Out</th><th>Left</th></tr>
     ${ms.map(m => m.n ? `<tr data-ym="${d.year}-${String(m.month).padStart(2, '0')}"><td>${MS[m.month - 1]}</td><td class="in">+${short(m.income + m.repaid + m.borrowed)}</td><td class="out">−${short(m.out)}</td><td style="${m.left < 0 ? 'color:var(--out)' : ''}">${m.left < 0 ? '−' : ''}${short(m.left)}</td></tr>`
       : `<tr><td class="dim">${MS[m.month - 1]}</td><td class="dim" colspan="3">—</td></tr>`).join('')}
@@ -995,14 +1000,15 @@ function yearChart(ms) {
     const x = L + i * bw, inn = m.income + m.repaid + m.borrowed;
     g += `<g class="mb" data-ym="${Y.year}-${String(m.month).padStart(2, '0')}"><rect x="${x}" y="${top}" width="${bw}" height="${H - top}" fill="transparent"/>`;
     if (m.n) {
+      if (m.out > inn) g = `<rect x="${x}" y="${top}" width="${bw}" height="${H - B - top}" style="fill:var(--over)" opacity=".55"/>` + g;
       g += `<rect x="${x + bw * .14}" y="${yv(inn)}" width="${bw * .34}" height="${Math.max(0, y0 - yv(inn))}" rx="2" fill="var(--in)" opacity=".85"/>`;
       g += `<rect x="${x + bw * .52}" y="${yv(m.out)}" width="${bw * .34}" height="${Math.max(0, y0 - yv(m.out))}" rx="2" fill="var(--out)" opacity=".85"/>`;
       pts.push([x + bw / 2, yv(m.left)]);
     }
     g += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#a8899a" font-weight="700">${MS[i][0]}</text></g>`;
   });
-  if (pts.length > 1) g += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#5a2f44" stroke-width="2"/>`;
-  g += pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="#5a2f44"/>`).join('');
+  if (pts.length > 1) g += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" style="stroke:var(--left-line)" stroke-width="2.5"/>`;
+  g += pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" style="fill:var(--left-line)"/>`).join('');
   return `<svg class="ychart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 function debtHtml(D) {
