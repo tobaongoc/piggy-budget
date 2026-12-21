@@ -1048,7 +1048,7 @@ function debtHtml(D) {
   h += `<div class="card"><h2>👥 People</h2>${ps.map(person).join('')}</div>`;
   const o = D.other;
   if (o && o.entries.length) h += `<div class="card"><h2>❓ Not matched to a name</h2><div class="muted">Debt entries whose details don't contain any name from the tracker</div>${person(o)}</div>`;
-  h += `<div class="card foot" style="margin-top:0">How it works: the app looks for the person's name in DETAILS of Lend money, Collect debt, Borrow money and Personal / Student Loans entries (all dates). Add people or opening balances in the Google Sheet: Summarize › DEBT TRACKER (yellow cells).</div>`;
+  h += `<div class="card foot" style="margin-top:0">How it works: the app looks for the person's name in DETAILS of Lend money, Collect debt, Borrow money and Personal / Student Loans entries (all dates). Add people or opening balances in the Google Sheet: Dashboard › WHO OWES WHOM (yellow cells).</div>`;
   return h;
 }
 function bindYear(d) {
