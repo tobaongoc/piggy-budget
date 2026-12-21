@@ -417,7 +417,11 @@ const Guess = (() => {
 // ===================================================================== GUESS-END
 
 const S = { cats: {}, M: null, recent: [], ai: false, pay: '', aiCache: {}, override: {}, scan: null,
-  ym: '', cur: '', months: {}, mode: 'out', day: '', filter: '', people: [], person: {} };
+  ym: '', cur: '', months: {}, mode: 'out', day: '', filter: '', people: [], person: {}, vnd: {} };
+// Khoản ₩ chuyển về VN: nhập thêm số ₫ nhận được thì server tự ghi dòng "Transfered from Korea" bên Vietcombank
+const TRANSFER_VN = 'Transfer money to Vietnam';
+const vndOf = d => W === 'won' && d.category === TRANSFER_VN ? (Guess.parseAmount(String(S.vnd[d.key] || '').replace(/\s/g, '')) || 0) : 0;
+const vndHint = d => { const v = vndOf(d); return v > 0 ? `🇻🇳 Also adds <b class="num" style="color:var(--in)">+${won(v)} ₫</b> to Vietcombank` + (d.amount > 0 ? ` · rate ${(v / d.amount).toFixed(2)} ₫/₩` : '') : '🇻🇳 Type the đồng you received to also add it to Vietcombank (optional)'; };
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const DEBT_CATS = ['Lend money', 'Collect debt', 'Borrow money', 'Personal Loans', 'Student Loans'];
 const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').trim();
@@ -704,10 +708,11 @@ document.addEventListener('click', async e => {
       const g = GEN;
       const r = await call('deleteEntry', del.dataset.del);
       if (g !== GEN) return;
+      if (r.vcbDeleted) dropVcbCache();
       S.writes = (S.writes || 0) + 1;
       S.recent = S.recent.filter(t => t.id !== del.dataset.del);
       Object.values(S.months).forEach(m => { if (m.txs) m.txs = m.txs.filter(t => t.id !== del.dataset.del); });
-      setMonth(r.month); renderRecent(); renderAll(); toast('Deleted 🐷');
+      setMonth(r.month); renderRecent(); renderAll(); toast(r.vcbDeleted ? 'Deleted, also from Vietcombank 🐷' : 'Deleted 🐷');
     } catch (err) { toast(err.message, true); }
     return;
   }
@@ -749,6 +754,8 @@ function renderDrafts() {
       <select data-key="${esc(d.key)}">${catOptions(d.category)}</select>
       ${DEBT_CATS.indexOf(d.category) >= 0 ? `<input data-pkey="${esc(d.key)}" list="peopleList" placeholder="Who? (e.g. ${esc(S.people[0] || 'Tien')})" value="${esc(personOf(d))}" autocomplete="off" style="margin-top:8px;padding:8px 10px;font-size:14px">
       <div class="meta" data-phint="${esc(d.key)}">${personHint(d)}</div>` : ''}
+      ${W === 'won' && d.category === TRANSFER_VN ? `<input data-vkey="${esc(d.key)}" inputmode="decimal" placeholder="₫ received, e.g. 4.8tr" value="${esc(S.vnd[d.key] || '')}" autocomplete="off" style="margin-top:8px;padding:8px 10px;font-size:14px">
+      <div class="meta" data-vhint="${esc(d.key)}">${vndHint(d)}</div>` : ''}
       <div class="meta">${esc(d.date)}${d.type ? ' · ' + esc(TYPE_VI[d.type]) : ''}
         ${d.category ? `<span class="tag ${d.conf === 'ai' ? 'ai' : d.conf === 'manual' ? 'high' : d.conf}">${CONF_VI[d.conf] || ''}</span>` : ''}
         ${err ? ` · <span style="color:var(--out)">${err}</span>` : ''}</div>
@@ -758,6 +765,11 @@ function renderDrafts() {
     S.person[inp.dataset.pkey] = inp.value;
     const d = ds.find(x => x.key === inp.dataset.pkey), h = $('drafts').querySelector(`[data-phint="${CSS.escape(inp.dataset.pkey)}"]`);
     if (d && h) h.innerHTML = personHint(d);
+  });
+  $('drafts').querySelectorAll('[data-vkey]').forEach(inp => inp.oninput = () => {
+    S.vnd[inp.dataset.vkey] = inp.value;
+    const d = ds.find(x => x.key === inp.dataset.vkey), h = $('drafts').querySelector(`[data-vhint="${CSS.escape(inp.dataset.vkey)}"]`);
+    if (d && h) h.innerHTML = vndHint(d);
   });
   $('drafts').querySelectorAll('select').forEach(sel => sel.onchange = () => {
     if (sel.value) S.override[sel.dataset.key] = sel.value; else delete S.override[sel.dataset.key];
@@ -798,7 +810,7 @@ $('btnSave').onclick = async () => {
   if (!ds.length || ds.some(draftError)) return toast('Please check the lines in red', true);
   const note = $('fNote').value;
   const txs = ds.map(d => ({ date: d.date, type: d.type, category: d.category, amount: d.amount, details: d.details, note, payment: S.pay,
-    person: DEBT_CATS.indexOf(d.category) >= 0 ? plain(personOf(d)) : '' }));
+    person: DEBT_CATS.indexOf(d.category) >= 0 ? plain(personOf(d)) : '', vnd: vndOf(d) }));
   busy($('btnSave'), true, 'Saving…');
   try {
     const g = GEN;
@@ -807,9 +819,10 @@ $('btnSave').onclick = async () => {
     txs.forEach((t, i) => { t.id = r.ids[i]; if (r.details) t.details = r.details[i]; addRecent(t); S.M.add(t.details, t.category, 1); });
     if (r.people) { S.people = r.people; $('peopleList').innerHTML = S.people.map(n => `<option value="${esc(n)}">`).join(''); }
     afterSave(txs, r.month);
-    $('quick').value = ''; $('fNote').value = ''; S.override = {}; S.person = {};
+    $('quick').value = ''; $('fNote').value = ''; S.override = {}; S.person = {}; S.vnd = {};
+    if (r.vcbSaved) dropVcbCache();
     if (r.warning) toast(r.warning, true);
-    else toast(r.saved > 1 ? `Saved ${r.saved} items 🐷` : `Saved ${won(txs[0].amount)} ${CUR()} · ${nice(txs[0].category)} 🐷`);
+    else toast((r.saved > 1 ? `Saved ${r.saved} items` : `Saved ${won(txs[0].amount)} ${CUR()} · ${nice(txs[0].category)}`) + (r.vcbSaved ? ` · +${won(r.vcbSaved)} ₫ to Vietcombank` : '') + ' 🐷');
   } catch (e) { toast(e.message, true); }
   busy($('btnSave'), false);
   renderDrafts();
@@ -1094,6 +1107,10 @@ function applyInit(d) {
   $('btnPhoto').textContent = W === 'vcb' ? '📷 Scanning works in the Won wallet' : S.ai ? '📷 Take / choose a photo' : '📷 Scanning needs an API key (see guide)';
 }
 function syncing(on) { $('greet').classList.toggle('sync', on); }
+/** Ví ₫ vừa đổi từ ví ₩ (chuyển tiền kèm theo): bỏ bản lưu trên máy để lần mở ví VCB tải lại. */
+function dropVcbCache() {
+  try { Object.keys(localStorage).forEach(k => { if (k === CACHE_KEY_ + ':vcb' || k.indexOf(YCACHE_ + 'vcb:') === 0) localStorage.removeItem(k); }); } catch (e) {}
+}
 function showWallet() {
   document.querySelectorAll('.wallet button').forEach(b => b.classList.toggle('on', b.dataset.w === W));
   document.body.classList.toggle('vcb', W === 'vcb');
@@ -1102,7 +1119,7 @@ document.querySelectorAll('.wallet button').forEach(b => b.onclick = () => {
   if (b.dataset.w === W) return;
   W = b.dataset.w; GEN++;
   try { localStorage.setItem('piggyWallet', W); } catch (e) {}
-  S.months = {}; S.recent = []; S.cats = {}; S.people = []; S.override = {}; S.person = {}; S.day = ''; S.filter = '';
+  S.months = {}; S.recent = []; S.cats = {}; S.people = []; S.override = {}; S.person = {}; S.vnd = {}; S.day = ''; S.filter = '';
   Y.data = {}; Y.at = {}; Y.open = ''; Y.who = '';
   boot();
   if (document.getElementById('tab-year').classList.contains('on')) loadYear();
