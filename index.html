@@ -206,12 +206,39 @@
   .person .rows span:nth-child(even) { text-align: right; color: var(--ink); }
   .person .ent { margin-top: 6px; }
   .loading { text-align: center; color: var(--muted); padding: 40px 0; font-weight: 700; }
+
+  /* khoá bằng mã PIN */
+  .lockbtn { border: 0; background: var(--accent-soft); width: 30px; height: 30px; border-radius: 50%; font-size: 13px; padding: 0; cursor: pointer; flex: none; margin-left: -4px; }
+  .top b { white-space: nowrap; }
+  @media (max-width: 380px) { .top .pig { width: 38px; height: 38px; } .wallet button { padding: 7px 9px; } }
+  #lock { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
+    background: var(--bg) radial-gradient(circle, #ffe0ea 1.4px, transparent 1.6px) 0 0 / 22px 22px; text-align: center; }
+  #lock.on, #lock.cover { display: flex; }
+  #lock.cover > :not(.pig) { visibility: hidden; }
+  #lock .pig { width: 72px; height: 72px; }
+  #lock h2 { font-size: 20px; margin: 0; }
+  #lock .msg { min-height: 20px; font-size: 13px; color: var(--muted); }
+  #lock .msg.err { color: var(--out); font-weight: 700; }
+  .dots { display: flex; gap: 12px; height: 16px; }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-dk); }
+  .dots i.f { background: var(--accent-dk); }
+  .dots.shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .keys { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; margin-top: 6px; }
+  .keys button { height: 72px; border-radius: 50%; border: 1px solid #fbe6ee; background: #fff; font: inherit; font-size: 26px; font-weight: 700; color: var(--ink);
+    box-shadow: 0 3px 10px rgba(238,112,150,.10); cursor: pointer; }
+  .keys button:active { background: var(--accent-soft); }
+  .keys button.txt { font-size: 14px; background: none; border: 0; box-shadow: none; color: var(--accent-dk); }
+  .keys button:disabled { opacity: .35; }
+  .locklinks { font-size: 13px; color: var(--muted); }
+  .locklinks a { color: var(--accent-dk); font-weight: 700; text-decoration: none; cursor: pointer; margin: 0 6px; }
 </style>
 </head>
 <body>
 <main>
   <div class="top"><svg class="pig" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14 L22 22 L10 26 Z" fill="#f6a3c0"/><path d="M52 14 L42 22 L54 26 Z" fill="#f6a3c0"/><ellipse cx="32" cy="36" rx="23" ry="20" fill="#ffc8da"/><circle cx="22" cy="31" r="2.6" fill="#4b3440"/><circle cx="42" cy="31" r="2.6" fill="#4b3440"/><circle cx="23" cy="30" r=".9" fill="#fff"/><circle cx="43" cy="30" r=".9" fill="#fff"/><circle cx="16" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><circle cx="48" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><ellipse cx="32" cy="42" rx="9" ry="6.5" fill="#f6a3c0"/><ellipse cx="29" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/><ellipse cx="35" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/></svg><div><b>Piggy Budget</b><small id="greet">Oink! Let's check your piggy bank</small></div>
-    <div class="wallet" role="group" aria-label="Wallet"><button data-w="won">🇰🇷 Won</button><button data-w="vcb">🇻🇳 VCB</button></div></div>
+    <div class="wallet" role="group" aria-label="Wallet"><button data-w="won">🇰🇷 Won</button><button data-w="vcb">🇻🇳 VCB</button></div><button class="lockbtn" id="lockBtn" aria-label="Lock with PIN">🔒</button></div>
 
   <!-- OVERVIEW -->
   <section id="tab-home" class="on">
@@ -290,6 +317,7 @@
   <button data-tab="scan"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan</button>
 </nav>
 <div id="toast"></div>
+<div id="lock" role="dialog" aria-modal="true" aria-label="Piggy Budget is locked"><svg class="pig" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14 L22 22 L10 26 Z" fill="#f6a3c0"/><path d="M52 14 L42 22 L54 26 Z" fill="#f6a3c0"/><ellipse cx="32" cy="36" rx="23" ry="20" fill="#ffc8da"/><circle cx="22" cy="31" r="2.6" fill="#4b3440"/><circle cx="42" cy="31" r="2.6" fill="#4b3440"/><circle cx="23" cy="30" r=".9" fill="#fff"/><circle cx="43" cy="30" r=".9" fill="#fff"/><circle cx="16" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><circle cx="48" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><ellipse cx="32" cy="42" rx="9" ry="6.5" fill="#f6a3c0"/><ellipse cx="29" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/><ellipse cx="35" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/></svg><h2 id="lockTitle">Enter your PIN</h2><div class="dots" id="lockDots"></div><div class="msg" id="lockMsg"></div><div class="keys" id="lockKeys"></div><div class="locklinks" id="lockLinks"></div></div>
 <datalist id="peopleList"></datalist>
 
 <script>
@@ -1173,6 +1201,87 @@ async function boot() {
   }
   syncing(false);
 }
+
+// ---------------------------------------------------------------- khoá bằng mã PIN (chỉ lưu trên máy này)
+// PIN không gửi đi đâu: máy chỉ giữ "dấu vân tay" PBKDF2 của PIN. Quên PIN: xoá icon trên màn hình chính rồi thêm lại từ link.
+const PIN_KEY = 'piggyPin', PIN_ASKED = 'piggyPinAsked', LOCK_AFTER_MS = 60 * 1000;
+const L = { mode: '', buf: '', first: '', intent: '', fails: 0, until: Number((() => { try { return localStorage.getItem('piggyPinWait'); } catch (e) { return 0; } })()) || 0, hiddenAt: 0 };
+const pinData = () => { try { return JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); } catch (e) { return null; } };
+const hex = b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+async function pinHash(pin, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 150000 }, k, 256));
+}
+function lockShow(mode, intent) {
+  L.mode = mode; L.buf = ''; L.intent = intent || '';
+  const el = $('lock'); el.classList.remove('cover'); el.classList.add('on');
+  lockRender();
+}
+function lockHide() { $('lock').classList.remove('on', 'cover'); L.mode = ''; L.buf = ''; }
+function lockRender(msg, err) {
+  const d = pinData(), n = L.mode === 'unlock' ? (d ? d.n : 4) : Math.max(4, L.buf.length);
+  const titles = { unlock: L.intent === 'change' ? 'Enter your current PIN' : L.intent === 'off' ? 'Enter your PIN to turn it off' : 'Enter your PIN',
+    set1: 'Choose a PIN (4–6 digits)', set2: 'Type the PIN again' };
+  $('lockTitle').textContent = titles[L.mode] || '';
+  $('lockDots').innerHTML = Array.from({ length: L.mode === 'unlock' ? n : Math.min(6, Math.max(4, L.buf.length)) }, (_, i) => `<i class="${i < L.buf.length ? 'f' : ''}"></i>`).join('');
+  const wait = Math.ceil((L.until - Date.now()) / 1000);
+  $('lockMsg').textContent = wait > 0 ? `Too many tries. Wait ${wait}s` : (msg || (L.mode === 'set1' ? 'Only kept on this phone' : ''));
+  $('lockMsg').className = 'msg' + ((err || wait > 0) ? ' err' : '');
+  const setting = L.mode !== 'unlock';
+  const left = setting ? '<button class="txt" data-k="cancel">Cancel</button>' : '<button class="txt" disabled></button>';
+  const right = setting ? `<button class="txt" data-k="ok" ${L.buf.length >= 4 ? '' : 'disabled'}>OK</button>` : '<button class="txt" data-k="del">⌫</button>';
+  $('lockKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button data-k="${k}">${k}</button>`).join('') + left + '<button data-k="0">0</button>' + right;
+  $('lockLinks').innerHTML = L.mode === 'unlock' && !L.intent ? '<a data-k="change">Change PIN</a>·<a data-k="off">Turn off PIN</a>'
+    : L.mode === 'unlock' ? '<a data-k="back">Back</a>' : setting && L.buf.length ? '<a data-k="del">⌫ Delete</a>' : '';
+  if (wait > 0) { $('lockKeys').querySelectorAll('button').forEach(b => b.disabled = true); setTimeout(() => L.mode && lockRender(), 1000); }
+}
+function lockShake(msg) { const d = $('lockDots'); d.classList.remove('shake'); void d.offsetWidth; L.buf = ''; lockRender(msg, true); $('lockDots').classList.add('shake'); }
+async function lockKey(k) {
+  if (Date.now() < L.until) return;
+  const d = pinData();
+  if (k === 'cancel') { if (d) lockHide(); else { try { localStorage.setItem(PIN_ASKED, '1'); } catch (e) {} lockHide(); } return; }
+  if (k === 'change' || k === 'off') { L.intent = k; L.buf = ''; return lockRender(); }
+  if (k === 'back') { L.intent = ''; L.buf = ''; return lockRender(); }
+  if (k === 'del') { L.buf = L.buf.slice(0, -1); return lockRender(); }
+  if (k === 'ok') {
+    if (L.mode === 'set1') { L.first = L.buf; L.mode = 'set2'; L.buf = ''; return lockRender(); }
+    if (L.mode === 'set2') {
+      if (L.buf !== L.first) { L.mode = 'set1'; return lockShake("PINs didn't match. Try again"); }
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      try { localStorage.setItem(PIN_KEY, JSON.stringify({ s: salt, h: await pinHash(L.buf, salt), n: L.buf.length })); localStorage.setItem(PIN_ASKED, '1'); } catch (e) {}
+      lockHide(); toast('PIN is on 🔒'); return;
+    }
+    return;
+  }
+  if (!/^\d$/.test(k)) return;
+  if (L.mode !== 'unlock') { if (L.buf.length < 6) L.buf += k; return lockRender(); }
+  if (!d) return lockHide();
+  L.buf += k; lockRender();
+  if (L.buf.length < d.n) return;
+  if (await pinHash(L.buf, d.s) !== d.h) {
+    L.fails++;
+    if (L.fails >= 5) { L.fails = 0; L.until = Date.now() + 30000; try { localStorage.setItem('piggyPinWait', String(L.until)); } catch (e) {} }
+    return lockShake('Wrong PIN');
+  }
+  L.fails = 0;
+  if (L.intent === 'off') { try { localStorage.removeItem(PIN_KEY); } catch (e) {} lockHide(); toast('PIN is off'); return; }
+  if (L.intent === 'change') { L.intent = ''; L.mode = 'set1'; L.buf = ''; return lockRender(); }
+  lockHide();
+}
+$('lock').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) lockKey(b.dataset.k); });
+document.addEventListener('keydown', e => {
+  if (!L.mode) return;
+  if (/^\d$/.test(e.key)) lockKey(e.key); else if (e.key === 'Backspace') lockKey('del'); else if (e.key === 'Enter') lockKey('ok');
+});
+$('lockBtn').onclick = () => pinData() ? lockShow('unlock') : lockShow('set1');
+// ẩn nội dung khi chuyển app (ảnh xem trước trong app switcher); quá 1 phút thì khoá lại
+document.addEventListener('visibilitychange', () => {
+  if (!pinData()) return;
+  if (document.hidden) { L.hiddenAt = Date.now(); if (!L.mode) $('lock').classList.add('cover'); }
+  else if (!L.mode) { if (Date.now() - L.hiddenAt >= LOCK_AFTER_MS) lockShow('unlock'); else $('lock').classList.remove('cover'); }
+});
+if (pinData()) lockShow('unlock');
+else { let asked = false; try { asked = !!localStorage.getItem(PIN_ASKED); } catch (e) {} if (!asked) lockShow('set1'); }
 boot();
 </script>
 </body>
