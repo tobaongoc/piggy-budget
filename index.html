@@ -106,7 +106,7 @@
   .cal .d .heat { position: absolute; inset: 0; background: var(--out); pointer-events: none; }
   .cal .d .heat.in { background: var(--in); }
   /* trang Overview: mỗi thẻ một viền màu riêng */
-  .ov { border-top: 4px solid var(--ov, var(--accent)); }
+  .ov { border-top: 4px solid var(--ov, var(--accent)); --in: #2e7d4f; --out: #c0443a; } /* Overview: thu/chi đậm hơn */
   .ov.bal { --ov: var(--bal); background: linear-gradient(145deg, #fbe1e1, #fdf0f0 60%, #fff); }
   .ov.bud { --ov: #f48fb1; } .ov.spend { --ov: var(--var); } .ov.cal-c { --ov: var(--sav); }
   .cal .d > span { position: relative; display: block; }
