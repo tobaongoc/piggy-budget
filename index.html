@@ -154,7 +154,7 @@
 
   /* thanh dưới */
   .tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(520px, calc(100% - 20px));
-    display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(255,255,255,.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(255,255,255,.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-radius: 26px; padding: 6px; z-index: 10; box-shadow: 0 8px 24px rgba(226,98,143,.18); border: 1px solid #fbe0ea; }
   .tabbar button { background: none; border: 0; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; padding: 6px 0 4px; border-radius: 20px; cursor: pointer; display: grid; justify-items: center; gap: 2px; }
   .tabbar svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -164,6 +164,35 @@
   #toast.show { opacity: 1; } #toast.err { background: #d94c74; }
   .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
   @keyframes s { to { transform: rotate(360deg); } }
+  /* năm & nợ */
+  .ygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ygrid .k { background: var(--card2); border-radius: 14px; padding: 8px 12px; }
+  .ygrid .k small { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .ygrid .k b { font-size: 16px; font-weight: 800; white-space: nowrap; }
+  .ygrid .k i { display: block; font-style: normal; color: var(--muted); font-size: 11px; }
+  .ychart { display: block; width: 100%; height: auto; margin-top: 8px; }
+  .ychart .mb { cursor: pointer; }
+  .legend { display: flex; gap: 12px; justify-content: center; font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+  .mtable { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  .mtable th { color: var(--muted); font-size: 11px; font-weight: 800; text-align: right; padding: 4px 2px; }
+  .mtable th:first-child, .mtable td:first-child { text-align: left; }
+  .mtable td { text-align: right; padding: 7px 2px; border-top: 1px dashed var(--line); font-weight: 700; white-space: nowrap; }
+  .mtable tr[data-ym] { cursor: pointer; }
+  .mtable tr.tot td { border-top: 2px solid var(--line); font-weight: 900; }
+  .mtable .in { color: var(--in); } .mtable .out { color: var(--out); } .mtable .dim { color: #d9c3cd; }
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 46px; margin: 4px 0 2px 52px; }
+  .spark i { flex: 1; background: var(--pig); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+  .spark i b { position: absolute; bottom: -15px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--muted); font-weight: 700; }
+  .cats .more { grid-column: 1 / -1; padding-bottom: 12px; }
+  .person { border-top: 1px dashed var(--line); padding: 12px 0 4px; }
+  .person:first-of-type { border-top: 0; }
+  .person .ph { display: flex; justify-content: space-between; align-items: baseline; cursor: pointer; gap: 8px; }
+  .person .ph b { font-size: 16px; font-weight: 800; }
+  .person .ph .st { font-weight: 800; white-space: nowrap; }
+  .person .rows { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 13px; margin-top: 6px; color: var(--muted); font-weight: 700; }
+  .person .rows span:nth-child(even) { text-align: right; color: var(--ink); }
+  .person .ent { margin-top: 6px; }
   .loading { text-align: center; color: var(--muted); padding: 40px 0; font-weight: 700; }
 </style>
 </head>
@@ -183,6 +212,13 @@
     <div id="listSum" class="card"></div>
     <div id="listFilter"></div>
     <div id="txlist"></div>
+  </section>
+
+  <!-- YEAR + DEBTS -->
+  <section id="tab-year">
+    <div class="monthbar"><button data-yv="-1" aria-label="Previous year">‹</button><b id="ytitle">…</b><button data-yv="1" aria-label="Next year">›</button></div>
+    <div class="seg" style="background:var(--card);border:1px solid #fbe6ee"><button data-yview="sum" class="on">📊 Year summary</button><button data-yview="debt">🤝 Debts</button></div>
+    <div id="year"><div class="loading">Loading… 🐷</div></div>
   </section>
 
   <!-- QUICK ADD -->
@@ -236,6 +272,7 @@
 <nav class="tabbar">
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Overview</button>
   <button data-tab="list"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>History</button>
+  <button data-tab="year"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Year</button>
   <button data-tab="add"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="7"/><ellipse cx="9" cy="12" rx="1.3" ry="2"/><ellipse cx="15" cy="12" rx="1.3" ry="2"/></svg>Add</button>
   <button data-tab="scan"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan</button>
 </nav>
@@ -432,6 +469,7 @@ function showTab(name) {
   document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
   window.scrollTo(0, 0);
+  if (name === 'year') loadYear();
 }
 document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -817,6 +855,168 @@ $('btnSaveScan').onclick = async () => {
   } catch (e) { toast(e.message, true); }
   busy($('btnSaveScan'), false);
 };
+
+
+// ---------------------------------------------------------------- tổng kết năm & nợ
+// Dữ liệu từ server (getYearSummary), giữ trong bộ nhớ + máy; lưu/xoá giao dịch thì tải lại khi mở tab.
+const YCACHE = 'piggyYear1:';
+const Y = { year: 0, view: 'sum', data: {}, at: {}, cat: 'out', open: '', who: '' };
+async function loadYear(y) {
+  y = y || Y.year || Number(S.cur.slice(0, 4)) || new Date().getFullYear();
+  Y.year = y;
+  if (!Y.data[y]) { try { const c = JSON.parse(localStorage.getItem(YCACHE + y) || 'null'); if (c && c.months) Y.data[y] = c; } catch (e) {} }
+  renderYear();
+  if (Y.data[y] && Y.at[y] === (S.writes || 0)) return;
+  const w = S.writes || 0;
+  syncing(true);
+  try {
+    const d = await call('getYearSummary', y);
+    Y.data[y] = d; Y.at[y] = w;
+    try { localStorage.setItem(YCACHE + y, JSON.stringify(d)); } catch (e) {}
+    if (Y.year === y) renderYear();
+  } catch (e) { toast(e.message, true); if (!Y.data[y]) $('year').innerHTML = `<div class="card">${emptyPig('Oops: ' + esc(e.message))}</div>`; }
+  syncing(false);
+}
+document.querySelectorAll('[data-yv]').forEach(b => b.onclick = () => {
+  const d = Y.data[Y.year], ys = d ? d.years : [];
+  const ny = Y.year + Number(b.dataset.yv);
+  if (ys.length && ys.indexOf(ny) < 0) return;
+  loadYear(ny);
+});
+document.querySelectorAll('[data-yview]').forEach(b => b.onclick = () => {
+  Y.view = b.dataset.yview;
+  document.querySelectorAll('[data-yview]').forEach(x => x.classList.toggle('on', x === b));
+  renderYear();
+});
+const MS = MONTHS.map(m => m.slice(0, 3));
+const withDate = t => txHtml(Object.assign({}, t, { note: [(([y, m, d]) => `${+d} ${MS[m - 1]} ${y}`)(String(t.date).split('-')), t.note].filter(Boolean).join(' · ') }));
+const signed = (n, plus) => (n < 0 ? '−' : plus ? '+' : '') + won(Math.abs(n));
+function renderYear() {
+  $('ytitle').innerHTML = Y.view === 'debt' ? 'Debts <small>all dates</small>' : esc(String(Y.year));
+  const d = Y.data[Y.year];
+  const ys = d ? d.years : [];
+  document.querySelectorAll('[data-yv]').forEach(b => b.disabled = Y.view === 'debt' || !ys.length || ys.indexOf(Y.year + Number(b.dataset.yv)) < 0);
+  if (!d) { $('year').innerHTML = '<div class="loading">Loading… 🐷</div>'; return; }
+  $('year').innerHTML = Y.view === 'debt' ? debtHtml(d.debts) : yearHtml(d);
+  bindYear(d);
+}
+function yearHtml(d) {
+  const ms = d.months, has = ms.filter(m => m.n > 0);
+  if (!has.length) return `<div class="card">${emptyPig('Nothing recorded in ' + d.year)}</div>`;
+  const sum = k => ms.reduce((a, m) => a + m[k], 0);
+  const T = { income: sum('income'), fixed: sum('fixed'), variable: sum('variable'), savings: sum('savings'), lent: sum('lent'),
+    repaid: sum('repaid'), borrowed: sum('borrowed'), loans: sum('loans'), out: sum('out') };
+  const first = has[0], last = has[has.length - 1];
+  const start = first.carry, end = last.left, living = T.fixed + T.variable;
+  const kept = T.income ? Math.round((T.income - living) / T.income * 100) : null;
+  const avg = living / has.length;
+  let h = `<div class="card hero">
+    <div class="lbl"><span>🐷 Left at the end of ${esc(MONTHS[last.month - 1])}</span>${kept === null ? '' : `<span class="pill ${kept < 0 ? 'bad' : ''}">Kept ${kept}% of income</span>`}</div>
+    <div class="big num ${end < 0 ? 'neg' : ''}">${signed(end)} ₩</div>
+    <div class="muted">Started ${esc(d.year)} with ${won(start)} ₩ · ${has.length} month${has.length > 1 ? 's' : ''} recorded</div>
+    <div class="split"><i style="flex:${T.income + T.repaid + T.borrowed};background:var(--in)"></i><i style="flex:${Math.max(0, T.out)};background:var(--out)"></i></div>
+    <div class="tiles"><div class="tile in"><small>💰 Income</small><b class="num">+${won(T.income)}</b></div>
+      <div class="tile out"><small>🛍️ Money out</small><b class="num">−${won(T.out)}</b></div></div>
+    ${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
+  const K = (ico, label, v, hint, cls) => `<div class="k"><small>${ico} ${label}</small><b class="num" style="color:${cls || 'var(--ink)'}">${v}</b><i>${hint}</i></div>`;
+  h += `<div class="card"><h2>📌 All the numbers</h2><div class="ygrid" style="margin-top:10px">
+    ${K('🏠', 'Fixed', won(T.fixed), 'rent, bills, transfers', 'var(--out)')}
+    ${K('🛒', 'Variable', won(T.variable), 'avg ' + won(avg) + ' living cost / month', 'var(--out)')}
+    ${K('🐷', 'Savings', won(T.savings), 'put into savings funds')}
+    ${K('💳', 'Loans I repaid', won(T.loans), 'Personal + Student Loans')}
+    ${K('🤲', 'Lent out', won(T.lent), 'Lend money')}
+    ${K('🤝', 'Repaid to me', won(T.repaid), 'Collect debt (not income)', 'var(--in)')}
+    ${K('🙏', 'Borrowed', won(T.borrowed), 'Borrow money (not income)', 'var(--in)')}
+    ${K('📈', 'Income − living costs', signed(T.income - living, true), 'before savings & debts', T.income - living < 0 ? 'var(--out)' : 'var(--in)')}
+  </div></div>`;
+  h += `<div class="card"><h2>📊 Month by month</h2><div class="muted">Tap a month to open it</div>${yearChart(ms)}
+    <div class="legend"><span style="--c:var(--in)">Income</span><span style="--c:var(--out)">Money out</span><span style="--c:#5a2f44">Left</span></div>
+    <table class="mtable num"><tr><th>Month</th><th>In</th><th>Out</th><th>Left</th></tr>
+    ${ms.map(m => m.n ? `<tr data-ym="${d.year}-${String(m.month).padStart(2, '0')}"><td>${MS[m.month - 1]}</td><td class="in">+${short(m.income + m.repaid + m.borrowed)}</td><td class="out">−${short(m.out)}</td><td style="${m.left < 0 ? 'color:var(--out)' : ''}">${m.left < 0 ? '−' : ''}${short(m.left)}</td></tr>`
+      : `<tr><td class="dim">${MS[m.month - 1]}</td><td class="dim" colspan="3">—</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="in">+${short(T.income + T.repaid + T.borrowed)}</td><td class="out">−${short(T.out)}</td><td></td></tr></table>
+    <div class="foot">In = income + repaid + borrowed. Out = fixed + variable + savings + lending + loan payments.</div></div>`;
+  // danh mục
+  const groups = { out: ['Fixed Expenses', 'Variable Expenses'], in: ['Income'], other: ['Savings', 'Debts', 'Income*'] };
+  const pick = c => Y.cat === 'out' ? groups.out.indexOf(c.type) >= 0
+    : Y.cat === 'in' ? c.type === 'Income' && c.category !== COLLECT && c.category !== BORROW
+    : c.type === 'Savings' || c.type === 'Debts' || c.category === COLLECT || c.category === BORROW;
+  const items = d.categories.filter(pick), total = items.reduce((a, c) => a + c.amount, 0);
+  h += `<div class="card"><h2>🗂️ Every category</h2><div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
+    <button data-ycat="out" class="out ${Y.cat === 'out' ? 'on' : ''}">Spending</button><button data-ycat="in" class="in ${Y.cat === 'in' ? 'on' : ''}">Income</button><button data-ycat="other" class="${Y.cat === 'other' ? 'on' : ''}">Saving & debts</button></div>`;
+  if (!items.length) h += emptyPig('Nothing here this year');
+  else {
+    if (Y.cat !== 'other') h += donut(items.map(c => ({ c: c.category, v: c.amount })), total, Y.cat === 'out' ? 'Spent in ' + d.year : 'Earned in ' + d.year);
+    else h += `<div class="foot" style="margin:4px 0 6px">Total ${won(total)} ₩</div>`;
+    h += '<div class="cats">' + items.map((c, i) => {
+      const col = COLORS[Math.min(i, COLORS.length - 1)], pct = total ? c.amount / total * 100 : 0, open = Y.open === c.category;
+      const mx = Math.max(1, ...c.months);
+      return `<div class="c" data-ycatrow="${esc(c.category)}"><div class="ico" style="background:${col}22">${icon(c.category)}</div>
+        <div class="name">${esc(nice(c.category))}</div><div class="amt num">${won(c.amount)}</div>
+        <div class="bar"><i style="width:${pct}%;background:${col}"></i></div><div class="meta">${c.count}× · ${pct.toFixed(1)}% · ${open ? '▲' : '▼'}</div>
+        ${open ? `<div class="more"><div class="spark">${c.months.map((v, j) => `<i style="height:${Math.round(v / mx * 100)}%;background:${v ? col : 'var(--card2)'}" title="${MS[j]} ${won(v)}"><b>${MS[j][0]}</b></i>`).join('')}</div>
+          <div class="foot" style="margin-top:18px">Avg per month with spending: ${won(c.amount / Math.max(1, c.months.filter(Boolean).length))} ₩ · biggest month: ${MS[c.months.indexOf(Math.max(...c.months))]} (${won(Math.max(...c.months))} ₩)</div></div>` : ''}</div>`;
+    }).join('') + '</div>';
+  }
+  h += '</div>';
+  if (d.top && d.top.length) h += `<div class="card"><h2>💸 Biggest expenses of ${esc(d.year)}</h2>${d.top.map(withDate).join('')}</div>`;
+  return h;
+}
+function yearChart(ms) {
+  const W = 340, H = 170, L = 6, B = 20, top = 8, bw = (W - L * 2) / 12;
+  const max = Math.max(1, ...ms.map(m => Math.max(m.income + m.repaid + m.borrowed, m.out, m.left)));
+  const min = Math.min(0, ...ms.filter(m => m.n).map(m => m.left));
+  const yv = v => top + (H - B - top) * (1 - (v - min) / (max - min));
+  const y0 = yv(0);
+  let g = `<line x1="${L}" x2="${W - L}" y1="${y0}" y2="${y0}" stroke="#f3d6e1"/>`, pts = [];
+  ms.forEach((m, i) => {
+    const x = L + i * bw, inn = m.income + m.repaid + m.borrowed;
+    g += `<g class="mb" data-ym="${Y.year}-${String(m.month).padStart(2, '0')}"><rect x="${x}" y="${top}" width="${bw}" height="${H - top}" fill="transparent"/>`;
+    if (m.n) {
+      g += `<rect x="${x + bw * .14}" y="${yv(inn)}" width="${bw * .34}" height="${Math.max(0, y0 - yv(inn))}" rx="2" fill="var(--in)" opacity=".85"/>`;
+      g += `<rect x="${x + bw * .52}" y="${yv(m.out)}" width="${bw * .34}" height="${Math.max(0, y0 - yv(m.out))}" rx="2" fill="var(--out)" opacity=".85"/>`;
+      pts.push([x + bw / 2, yv(m.left)]);
+    }
+    g += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#a8899a" font-weight="700">${MS[i][0]}</text></g>`;
+  });
+  if (pts.length > 1) g += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#5a2f44" stroke-width="2"/>`;
+  g += pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="#5a2f44"/>`).join('');
+  return `<svg class="ychart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function debtHtml(D) {
+  if (!D) return emptyPig('No debt data');
+  const ps = D.people || [];
+  const owed = ps.reduce((a, p) => a + Math.max(0, p.owesMe), 0), iowe = ps.reduce((a, p) => a + Math.max(0, p.iOwe), 0);
+  let h = `<div class="card hero"><div class="lbl"><span>🤝 Debts by person</span><span class="pill">${ps.length} ${ps.length === 1 ? 'person' : 'people'}</span></div>
+    <div class="tiles" style="margin-top:10px"><div class="tile in"><small>People owe me</small><b class="num">${won(owed)}</b></div>
+    <div class="tile out"><small>I owe</small><b class="num">${won(iowe)}</b></div></div>${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
+  if (!D.hasTracker) return h + `<div class="card">${emptyPig('No debt tracker yet. In the Google Sheet use 🐷 Budget app → Set up debt tracker.')}</div>`;
+  const row = (label, v, sign) => v ? `<span>${label}</span><span class="num">${sign || ''}${won(v)}</span>` : '';
+  const person = p => {
+    const open = Y.who === p.name;
+    const st = p.owesMe > 0 && p.iOwe > 0 ? `<span style="color:var(--in)">owes me ${won(p.owesMe)}</span> · <span style="color:var(--out)">I owe ${won(p.iOwe)}</span>`
+      : p.owesMe > 0 ? `<span style="color:var(--in)">owes me ${won(p.owesMe)} ₩</span>`
+      : p.iOwe > 0 ? `<span style="color:var(--out)">I owe ${won(p.iOwe)} ₩</span>`
+      : p.owesMe < 0 || p.iOwe < 0 ? `<span style="color:var(--warn)">check: ${p.owesMe < 0 ? 'repaid ' + won(-p.owesMe) + ' more than lent' : 'paid ' + won(-p.iOwe) + ' more than owed'}</span>`
+      : '<span style="color:var(--muted)">all settled ✓</span>';
+    return `<div class="person"><div class="ph" data-who="${esc(p.name)}"><b>${esc(p.name || 'Not matched to a name')}</b><span class="st">${st} ${open ? '▲' : '▼'}</span></div>
+      <div class="rows">${row('Owed me before the sheet', p.owedBefore)}${row('🤲 Lent', p.lent, '+')}${row('🤝 Paid back to me', p.repaid, '−')}
+      ${row('I owed before the sheet', p.iOwedBefore)}${row('🙏 Borrowed', p.borrowed, '+')}${row('💳 I paid back', p.iRepaid, '−')}</div>
+      ${open ? `<div class="ent">${p.entries.length ? p.entries.map(withDate).join('') : '<div class="muted">No transactions with this name</div>'}</div>` : ''}</div>`;
+  };
+  h += `<div class="card"><h2>👥 People</h2>${ps.map(person).join('')}</div>`;
+  const o = D.other;
+  if (o && o.entries.length) h += `<div class="card"><h2>❓ Not matched to a name</h2><div class="muted">Debt entries whose details don't contain any name from the tracker</div>${person(o)}</div>`;
+  h += `<div class="card foot" style="margin-top:0">How it works: the app looks for the person's name in DETAILS of Lend money, Collect debt, Borrow money and Personal / Student Loans entries (all dates). Add people or opening balances in the Google Sheet: Summarize › DEBT TRACKER (yellow cells).</div>`;
+  return h;
+}
+function bindYear(d) {
+  const box = $('year');
+  box.querySelectorAll('[data-ym]').forEach(r => r.onclick = () => { const ym = r.dataset.ym; if (ym > S.cur) return; showTab('home'); goMonth(ym); });
+  box.querySelectorAll('[data-ycat]').forEach(b => b.onclick = () => { Y.cat = b.dataset.ycat; Y.open = ''; renderYear(); });
+  box.querySelectorAll('[data-ycatrow]').forEach(r => r.onclick = () => { Y.open = Y.open === r.dataset.ycatrow ? '' : r.dataset.ycatrow; renderYear(); });
+  box.querySelectorAll('[data-who]').forEach(r => r.onclick = () => { Y.who = Y.who === r.dataset.who ? '' : r.dataset.who; renderYear(); });
+}
 
 // ---------------------------------------------------------------- khởi động
 // Lần mở sau: hiện ngay dữ liệu lưu trên máy từ lần trước, rồi tải bản mới ở nền
