@@ -480,7 +480,7 @@ const APP_KEY = (() => {
 let W = (() => { try { return localStorage.getItem('piggyWallet') === 'vcb' ? 'vcb' : 'won'; } catch (e) { return 'won'; } })();
 let GEN = 0;                                   // tăng mỗi lần đổi ví: bỏ qua kết quả trả về của ví cũ
 const CUR = () => W === 'vcb' ? '₫' : '₩';
-const WALLET_ARG = { getInitData: 0, getMonthSummary: 1, getYearSummary: 1, addTransactions: 1, deleteEntry: 1 };
+const WALLET_ARG = { getInitData: 0, getMonthSummary: 1, getYearSummary: 1, addTransactions: 1, deleteEntry: 1, warm: 0 };
 function call(fn, ...args) {
   if (fn in WALLET_ARG) { while (args.length < WALLET_ARG[fn]) args.push(null); args.push(W); }
   if (!IN_GAS) {
@@ -710,6 +710,7 @@ document.addEventListener('click', async e => {
       if (g !== GEN) return;
       if (r.vcbDeleted) dropVcbCache();
       S.writes = (S.writes || 0) + 1;
+      warmLater();
       S.recent = S.recent.filter(t => t.id !== del.dataset.del);
       Object.values(S.months).forEach(m => { if (m.txs) m.txs = m.txs.filter(t => t.id !== del.dataset.del); });
       setMonth(r.month); renderRecent(); renderAll(); toast(r.vcbDeleted ? 'Deleted, also from Vietcombank 🐷' : 'Deleted 🐷');
@@ -801,6 +802,7 @@ $('fDate').addEventListener('change', renderDrafts);
 /** Sau khi lưu: cập nhật tháng hiện tại (server trả về) và bỏ cache các tháng khác bị ảnh hưởng. */
 function afterSave(txs, month) {
   S.writes = (S.writes || 0) + 1;
+  warmLater();
   setMonth(month);
   txs.forEach(t => { const ym = String(t.date).slice(0, 7); if (ym !== month.ym) delete S.months[ym]; });
   if (!S.months[S.ym]) goMonth(S.ym); else renderAll();
@@ -1107,6 +1109,22 @@ function applyInit(d) {
   $('btnPhoto').textContent = W === 'vcb' ? '📷 Scanning works in the Won wallet' : S.ai ? '📷 Take / choose a photo' : '📷 Scanning needs an API key (see guide)';
 }
 function syncing(on) { $('greet').classList.toggle('sync', on); }
+/** Tải sẵn tổng kết năm nay (chạy ngầm, không hiện "syncing"), để mở tab Year là có ngay. */
+function prefetchYear() {
+  const y = Number((S.cur || today()).slice(0, 4)), w = S.writes || 0, g = GEN;
+  if (Y.data[y] && Y.at[y] === w) return;
+  call('getYearSummary', y).then(d => {
+    if (g !== GEN || (S.writes || 0) !== w || !d) return;
+    Y.data[y] = d; Y.at[y] = w;
+    try { localStorage.setItem(yKey(y), JSON.stringify(d)); } catch (e) {}
+    if (Y.year === y && $('tab-year').classList.contains('on')) renderYear();
+  }, () => {});
+}
+/** Sau khi lưu/xoá: nhờ server dựng lại bộ đệm ngay (chạy ngầm), để lần mở app sau nhanh, rồi tải sẵn tổng kết năm. */
+function warmLater() {
+  clearTimeout(warmLater.t);
+  warmLater.t = setTimeout(() => { const g = GEN; call('warm').then(() => { if (g === GEN) prefetchYear(); }, () => {}); }, 1500);
+}
 /** Ví ₫ vừa đổi từ ví ₩ (chuyển tiền kèm theo): bỏ bản lưu trên máy để lần mở ví VCB tải lại. */
 function dropVcbCache() {
   try { Object.keys(localStorage).forEach(k => { if (k === CACHE_KEY_ + ':vcb' || k.indexOf(YCACHE_ + 'vcb:') === 0) localStorage.removeItem(k); }); } catch (e) {}
@@ -1146,6 +1164,7 @@ async function boot() {
     }
     applyInit(d);
     try { localStorage.setItem(cacheKey(), JSON.stringify(d)); } catch (e) {}
+    setTimeout(prefetchYear, 300);
   } catch (e) {
     if (g !== GEN) return;
     if (/invalid|key/i.test(e.message)) { try { localStorage.removeItem(cacheKey()); } catch (x) {} cached = null; }
