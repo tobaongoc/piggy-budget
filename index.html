@@ -978,7 +978,7 @@ function yearHtml(d) {
   if (!items.length) h += emptyPig('Nothing here this year');
   else {
     const pal = Y.cat === 'out' ? COLORS : Y.cat === 'in' ? IN_COLORS : OTHER_COLORS;
-    h += donut(items.map(c => ({ c: c.category, v: c.amount })), total, Y.cat === 'out' ? 'Spent in ' + d.year : Y.cat === 'in' ? 'Earned in ' + d.year : 'Saving & debts');
+    h += donut(items.map(c => ({ c: c.category, v: c.amount })), total, Y.cat === 'out' ? 'Spent in ' + d.year : Y.cat === 'in' ? 'Earned in ' + d.year : 'Saving & debts', pal);
     h += '<div class="cats">' + items.map((c, i) => {
       const col = pal[Math.min(i, pal.length - 1)], pct = total ? c.amount / total * 100 : 0, open = Y.open === c.category;
       const mx = Math.max(1, ...c.months);
