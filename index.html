@@ -40,6 +40,9 @@
   /* đầu trang */
   .top { display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 4px 10px; }
   .top .pig { width: 44px; height: 44px; animation: bob 3s ease-in-out infinite; }
+  .wallet { margin-left: auto; display: flex; background: var(--accent-soft); border-radius: 999px; padding: 3px; flex: none; }
+  .wallet button { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; color: var(--muted); cursor: pointer; }
+  .wallet button.on { background: #fff; color: var(--accent-dk); box-shadow: 0 1px 3px rgba(194, 71, 122, .18); }
   .top b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.2px; }
   .top small { color: var(--muted); font-size: 12px; }
   .top small.sync::after { content: ' · syncing…'; color: var(--accent-dk); animation: blink 1.2s ease-in-out infinite; }
@@ -207,7 +210,8 @@
 </head>
 <body>
 <main>
-  <div class="top"><svg class="pig" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14 L22 22 L10 26 Z" fill="#f6a3c0"/><path d="M52 14 L42 22 L54 26 Z" fill="#f6a3c0"/><ellipse cx="32" cy="36" rx="23" ry="20" fill="#ffc8da"/><circle cx="22" cy="31" r="2.6" fill="#4b3440"/><circle cx="42" cy="31" r="2.6" fill="#4b3440"/><circle cx="23" cy="30" r=".9" fill="#fff"/><circle cx="43" cy="30" r=".9" fill="#fff"/><circle cx="16" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><circle cx="48" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><ellipse cx="32" cy="42" rx="9" ry="6.5" fill="#f6a3c0"/><ellipse cx="29" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/><ellipse cx="35" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/></svg><div><b>Piggy Budget</b><small id="greet">Oink! Let's check your piggy bank</small></div></div>
+  <div class="top"><svg class="pig" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 14 L22 22 L10 26 Z" fill="#f6a3c0"/><path d="M52 14 L42 22 L54 26 Z" fill="#f6a3c0"/><ellipse cx="32" cy="36" rx="23" ry="20" fill="#ffc8da"/><circle cx="22" cy="31" r="2.6" fill="#4b3440"/><circle cx="42" cy="31" r="2.6" fill="#4b3440"/><circle cx="23" cy="30" r=".9" fill="#fff"/><circle cx="43" cy="30" r=".9" fill="#fff"/><circle cx="16" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><circle cx="48" cy="40" r="4" fill="#ff8fb1" opacity=".45"/><ellipse cx="32" cy="42" rx="9" ry="6.5" fill="#f6a3c0"/><ellipse cx="29" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/><ellipse cx="35" cy="42" rx="1.6" ry="2.4" fill="#d9718f"/></svg><div><b>Piggy Budget</b><small id="greet">Oink! Let's check your piggy bank</small></div>
+    <div class="wallet" role="group" aria-label="Wallet"><button data-w="won">🇰🇷 Won</button><button data-w="vcb">🇻🇳 VCB</button></div></div>
 
   <!-- OVERVIEW -->
   <section id="tab-home" class="on">
@@ -371,7 +375,7 @@ const Guess = (() => {
 
   /** Tách số tiền từ cuối/đầu chuỗi. "10k" "4.5k" "1.5tr" "32,000" "32.000" "₩8000" "8000원" */
   function parseAmount(tok) {
-    const m = /^[₩]?(\d[\d.,]*)(k|tr|m|cu|củ|won|w|원)?$/i.exec(tok);
+    const m = /^[₩₫]?(\d[\d.,]*)(k|tr|m|cu|củ|won|w|원|đ|₫|vnd|d)?$/i.exec(tok);
     if (!m) return NaN;
     let num = m[1], unit = (m[2] || '').toLowerCase();
     if (/^\d{1,3}([.,]\d{3})+$/.test(num) && !(unit === 'k' || unit === 'tr' || unit === 'm' || unit === 'cu' || unit === 'củ')) num = num.replace(/[.,]/g, '');
@@ -468,7 +472,13 @@ const APP_KEY = (() => {
   if (m) { try { localStorage.setItem('piggyKey', m[1]); } catch (e) {} return m[1]; }
   try { return localStorage.getItem('piggyKey') || ''; } catch (e) { return ''; }
 })();
+// ---------------------------------------------------------------- ví: Won (Transactions Log) / Vietcombank (₫)
+let W = (() => { try { return localStorage.getItem('piggyWallet') === 'vcb' ? 'vcb' : 'won'; } catch (e) { return 'won'; } })();
+let GEN = 0;                                   // tăng mỗi lần đổi ví: bỏ qua kết quả trả về của ví cũ
+const CUR = () => W === 'vcb' ? '₫' : '₩';
+const WALLET_ARG = { getInitData: 0, getMonthSummary: 1, getYearSummary: 1, addTransactions: 1, deleteEntry: 1 };
 function call(fn, ...args) {
+  if (fn in WALLET_ARG) { while (args.length < WALLET_ARG[fn]) args.push(null); args.push(W); }
   if (!IN_GAS) {
     return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: APP_KEY, fn: fn, args: args }) })
       .then(r => { if (!r.ok) throw new Error('Server error ' + r.status); return r.json(); }, () => { throw new Error('No connection. Check your internet and try again.'); })
@@ -507,13 +517,17 @@ async function goMonth(ym) {
   if (ym > S.cur) return;
   S.ym = ym; S.day = ''; S.filter = '';
   renderAll();
+  const g = GEN;
   if (!S.months[ym]) {
-    try { S.months[ym] = await call('getMonthSummary', ym); }
-    catch (e) { toast(e.message, true); return; }
+    let m;
+    try { m = await call('getMonthSummary', ym); }
+    catch (e) { if (g === GEN) toast(e.message, true); return; }
+    if (g !== GEN) return;
+    S.months[ym] = m;
     if (S.ym === ym) renderAll();
   }
   const prev = ymAdd(ym, -1); // tải sẵn tháng trước đó cho lần bấm tiếp theo
-  if (!S.months[prev] && !goMonth.busy) { goMonth.busy = true; call('getMonthSummary', prev).then(setMonth, () => {}).then(() => goMonth.busy = false); }
+  if (!S.months[prev] && !goMonth.busy) { goMonth.busy = true; call('getMonthSummary', prev).then(m => { if (g === GEN) setMonth(m); }, () => {}).then(() => goMonth.busy = false); }
 }
 document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => goMonth(ymAdd(S.ym, +b.dataset.mv)));
 function setMonth(m) { if (m && m.ym) S.months[m.ym] = m; }
@@ -555,21 +569,21 @@ function renderHome(m) {
   const planned = (m.lines || []).filter(l => l.type === 'Fixed Expenses' || l.type === 'Variable Expenses').reduce((a, l) => a + l.planned, 0);
   const living = m.byType['Fixed Expenses'] + m.byType['Variable Expenses'];
   let h = `<div class="card hero ov bal">
-    <div class="lbl"><span>🐷 Left in your piggy bank</span>${rate === null ? '' : `<span class="pill ${rate < 0 ? 'bad' : ''}">${rate < 0 ? 'Spent more than earned' : 'Saved ' + rate + '%'}</span>`}</div>
-    <div class="big num ${m.left < 0 ? 'neg' : ''}">${m.left < 0 ? '−' : ''}${won(Math.abs(m.left))} ₩</div>
-    <div class="muted">Carried over from last month ${won(m.carry)} ₩</div>
+    <div class="lbl"><span>${W === 'vcb' ? '🏦 Left in Vietcombank' : '🐷 Left in your piggy bank'}</span>${rate === null ? '' : `<span class="pill ${rate < 0 ? 'bad' : ''}">${rate < 0 ? 'Spent more than earned' : 'Saved ' + rate + '%'}</span>`}</div>
+    <div class="big num ${m.left < 0 ? 'neg' : ''}">${m.left < 0 ? '−' : ''}${won(Math.abs(m.left))} ${CUR()}</div>
+    <div class="muted">Carried over from last month ${won(m.carry)} ${CUR()}</div>
     <div class="split"><i style="flex:${income + repaid};background:var(--in)"></i><i style="flex:${Math.max(0, spent)};background:var(--out)"></i>${income + repaid + spent <= 0 ? '<i style="flex:1;background:var(--card2)"></i>' : ''}</div>
     <div class="tiles">
       <div class="tile in"><small>💰 Income</small><b class="num">+${won(income)}</b></div>
       <div class="tile out"><small>🛍️ Spent</small><b class="num">−${won(spent)}</b></div>
-    </div>${m.collected ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(m.collected)} ₩</b> (not income)</div>` : ''}${m.borrowed ? `<div class="muted repaid">🙏 Borrowed <b class="num" style="color:var(--in)">+${won(m.borrowed)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
+    </div>${m.collected ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(m.collected)} ${CUR()}</b> (not income)</div>` : ''}${m.borrowed ? `<div class="muted repaid">🙏 Borrowed <b class="num" style="color:var(--in)">+${won(m.borrowed)} ${CUR()}</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   if (m.isCurrent && planned > 0) {
     const pct = Math.min(100, living / planned * 100), over = living > planned;
     // thanh hồng như viền thẻ; chỉ đỏ khi vượt ngân sách
     const bcol = over ? 'var(--out)' : 'linear-gradient(90deg, #f9b8cf, #f48fb1)';
     h += `<div class="card ov bud"><h2>🎯 Monthly budget</h2>
       <div class="bar" style="margin-top:10px"><i style="width:${pct}%;background:${bcol}"></i></div>
-      <div class="budget-row"><span class="num">${won(living)} / ${won(planned)} ₩</span>
+      <div class="budget-row"><span class="num">${won(living)} / ${won(planned)} ${CUR()}</span>
       <span style="color:${over ? 'var(--out)' : 'var(--in)'}">${over ? 'Over by ' + won(living - planned) : won(planned - living) + ' left'}</span></div>
       <div class="foot">Fixed + variable spending vs. the plan in your Budget sheet</div></div>`;
   }
@@ -592,8 +606,8 @@ function renderHome(m) {
       const extra = [];
       if (m.byType['Savings']) extra.push('Savings ' + won(m.byType['Savings']));
       if (m.byType['Debts']) extra.push('Debts / lending ' + won(m.byType['Debts']));
-      if (extra.length) h += `<div class="foot">Not in the chart: ${extra.join(' · ')} ₩ (still counted in "Spent" above)</div>`;
-    } else if (m.collected || m.borrowed) h += `<div class="foot">${[m.collected ? 'Debt repaid to you ' + won(m.collected) + ' ₩' : '', m.borrowed ? 'Borrowed ' + won(m.borrowed) + ' ₩' : ''].filter(Boolean).join(' · ')}: shown separately, not as income.</div>`;
+      if (extra.length) h += `<div class="foot">Not in the chart: ${extra.join(' · ')} ${CUR()} (still counted in "Spent" above)</div>`;
+    } else if (m.collected || m.borrowed) h += `<div class="foot">${[m.collected ? 'Debt repaid to you ' + won(m.collected) + ' ' + CUR() : '', m.borrowed ? 'Borrowed ' + won(m.borrowed) + ' ' + CUR() : ''].filter(Boolean).join(' · ')}: shown separately, not as income.</div>`;
   }
   h += '</div>';
   // lịch
@@ -687,7 +701,9 @@ document.addEventListener('click', async e => {
   if (del) {
     if (!confirm('Delete this transaction from the Google Sheet?')) return;
     try {
+      const g = GEN;
       const r = await call('deleteEntry', del.dataset.del);
+      if (g !== GEN) return;
       S.writes = (S.writes || 0) + 1;
       S.recent = S.recent.filter(t => t.id !== del.dataset.del);
       Object.values(S.months).forEach(m => { if (m.txs) m.txs = m.txs.filter(t => t.id !== del.dataset.del); });
@@ -729,7 +745,7 @@ function renderDrafts() {
     const err = draftError(d);
     const inc = d.type === 'Income';
     return `<div class="draft ${err ? 'bad' : ''}">
-      <div class="top2"><b>${d.category ? icon(d.category) + ' ' : ''}${esc(d.details || '…')}</b><span class="amt num ${inc ? 'in' : ''}">${d.amount > 0 ? (inc ? '+' : '−') + won(d.amount) + ' ₩' : '?'}</span></div>
+      <div class="top2"><b>${d.category ? icon(d.category) + ' ' : ''}${esc(d.details || '…')}</b><span class="amt num ${inc ? 'in' : ''}">${d.amount > 0 ? (inc ? '+' : '−') + won(d.amount) + ' ' + CUR() : '?'}</span></div>
       <select data-key="${esc(d.key)}">${catOptions(d.category)}</select>
       ${DEBT_CATS.indexOf(d.category) >= 0 ? `<input data-pkey="${esc(d.key)}" list="peopleList" placeholder="Who? (e.g. ${esc(S.people[0] || 'Tien')})" value="${esc(personOf(d))}" autocomplete="off" style="margin-top:8px;padding:8px 10px;font-size:14px">
       <div class="meta" data-phint="${esc(d.key)}">${personHint(d)}</div>` : ''}
@@ -785,13 +801,15 @@ $('btnSave').onclick = async () => {
     person: DEBT_CATS.indexOf(d.category) >= 0 ? plain(personOf(d)) : '' }));
   busy($('btnSave'), true, 'Saving…');
   try {
+    const g = GEN;
     const r = await call('addTransactions', txs);
+    if (g !== GEN) { toast('Saved to the other wallet 🐷'); busy($('btnSave'), false); return; }
     txs.forEach((t, i) => { t.id = r.ids[i]; if (r.details) t.details = r.details[i]; addRecent(t); S.M.add(t.details, t.category, 1); });
     if (r.people) { S.people = r.people; $('peopleList').innerHTML = S.people.map(n => `<option value="${esc(n)}">`).join(''); }
     afterSave(txs, r.month);
     $('quick').value = ''; $('fNote').value = ''; S.override = {}; S.person = {};
     if (r.warning) toast(r.warning, true);
-    else toast(r.saved > 1 ? `Saved ${r.saved} items 🐷` : `Saved ${won(txs[0].amount)} ₩ · ${nice(txs[0].category)} 🐷`);
+    else toast(r.saved > 1 ? `Saved ${r.saved} items 🐷` : `Saved ${won(txs[0].amount)} ${CUR()} · ${nice(txs[0].category)} 🐷`);
   } catch (e) { toast(e.message, true); }
   busy($('btnSave'), false);
   renderDrafts();
@@ -899,20 +917,22 @@ $('btnSaveScan').onclick = async () => {
 
 // ---------------------------------------------------------------- tổng kết năm & nợ
 // Dữ liệu từ server (getYearSummary), giữ trong bộ nhớ + máy; lưu/xoá giao dịch thì tải lại khi mở tab.
-const YCACHE = 'piggyYear1:';
+const YCACHE_ = 'piggyYear1:';
+const yKey = y => YCACHE_ + (W === 'vcb' ? 'vcb:' : '') + y;
 const Y = { year: 0, view: 'sum', data: {}, at: {}, cat: 'out', open: '', who: '' };
 async function loadYear(y) {
   y = y || Y.year || Number(S.cur.slice(0, 4)) || new Date().getFullYear();
   Y.year = y;
-  if (!Y.data[y]) { try { const c = JSON.parse(localStorage.getItem(YCACHE + y) || 'null'); if (c && c.months) Y.data[y] = c; } catch (e) {} }
+  if (!Y.data[y]) { try { const c = JSON.parse(localStorage.getItem(yKey(y)) || 'null'); if (c && c.months) Y.data[y] = c; } catch (e) {} }
   renderYear();
   if (Y.data[y] && Y.at[y] === (S.writes || 0)) return;
-  const w = S.writes || 0;
+  const w = S.writes || 0, g = GEN;
   syncing(true);
   try {
     const d = await call('getYearSummary', y);
+    if (g !== GEN) return;
     Y.data[y] = d; Y.at[y] = w;
-    try { localStorage.setItem(YCACHE + y, JSON.stringify(d)); } catch (e) {}
+    try { localStorage.setItem(yKey(y), JSON.stringify(d)); } catch (e) {}
     if (Y.year === y) renderYear();
   } catch (e) { toast(e.message, true); if (!Y.data[y]) $('year').innerHTML = `<div class="card">${emptyPig('Oops: ' + esc(e.message))}</div>`; }
   syncing(false);
@@ -952,8 +972,8 @@ function yearHtml(d) {
   const avg = living / has.length;
   let h = `<div class="card hero">
     <div class="lbl"><span>🐷 Left at the end of ${esc(MONTHS[last.month - 1])}</span>${kept === null ? '' : `<span class="pill ${kept < 0 ? 'bad' : ''}">Kept ${kept}% of income</span>`}</div>
-    <div class="big num ${end < 0 ? 'neg' : ''}">${signed(end)} ₩</div>
-    <div class="muted">Started ${esc(d.year)} with ${won(start)} ₩ · ${has.length} month${has.length > 1 ? 's' : ''} recorded</div>
+    <div class="big num ${end < 0 ? 'neg' : ''}">${signed(end)} ${CUR()}</div>
+    <div class="muted">Started ${esc(d.year)} with ${won(start)} ${CUR()} · ${has.length} month${has.length > 1 ? 's' : ''} recorded</div>
     <div class="split"><i style="flex:${T.income + T.repaid + T.borrowed};background:var(--in)"></i><i style="flex:${Math.max(0, T.out)};background:var(--out)"></i></div>
     <div class="tiles"><div class="tile in"><small>💰 Income</small><b class="num">+${won(T.income)}</b></div>
       <div class="tile out"><small>🛍️ Money out</small><b class="num">−${won(T.out)}</b></div></div>
@@ -995,7 +1015,7 @@ function yearHtml(d) {
         <div class="name">${esc(nice(c.category))}</div><div class="amt num">${won(c.amount)}</div>
         <div class="bar"><i style="width:${pct}%;background:${col}"></i></div><div class="meta">${c.count}× · ${pct.toFixed(1)}% · ${open ? '▲' : '▼'}</div>
         ${open ? `<div class="more"><div class="spark">${c.months.map((v, j) => `<i style="height:${Math.round(v / mx * 100)}%;background:${v ? col : 'var(--card2)'}" title="${MS[j]} ${won(v)}"><b>${MS[j][0]}</b></i>`).join('')}</div>
-          <div class="foot" style="margin-top:18px">Avg per month with spending: ${won(c.amount / Math.max(1, c.months.filter(Boolean).length))} ₩ · biggest month: ${MS[c.months.indexOf(Math.max(...c.months))]} (${won(Math.max(...c.months))} ₩)</div></div>` : ''}</div>`;
+          <div class="foot" style="margin-top:18px">Avg per month with spending: ${won(c.amount / Math.max(1, c.months.filter(Boolean).length))} ${CUR()} · biggest month: ${MS[c.months.indexOf(Math.max(...c.months))]} (${won(Math.max(...c.months))} ${CUR()})</div></div>` : ''}</div>`;
     }).join('') + '</div>';
   }
   h += '</div>';
@@ -1036,8 +1056,8 @@ function debtHtml(D) {
   const person = p => {
     const open = Y.who === p.name;
     const st = p.owesMe > 0 && p.iOwe > 0 ? `<span style="color:var(--in)">owes me ${won(p.owesMe)}</span> · <span style="color:var(--out)">I owe ${won(p.iOwe)}</span>`
-      : p.owesMe > 0 ? `<span style="color:var(--in)">owes me ${won(p.owesMe)} ₩</span>`
-      : p.iOwe > 0 ? `<span style="color:var(--out)">I owe ${won(p.iOwe)} ₩</span>`
+      : p.owesMe > 0 ? `<span style="color:var(--in)">owes me ${won(p.owesMe)} ${CUR()}</span>`
+      : p.iOwe > 0 ? `<span style="color:var(--out)">I owe ${won(p.iOwe)} ${CUR()}</span>`
       : p.owesMe < 0 || p.iOwe < 0 ? `<span style="color:var(--warn)">check: ${p.owesMe < 0 ? 'repaid ' + won(-p.owesMe) + ' more than lent' : 'paid ' + won(-p.iOwe) + ' more than owed'}</span>`
       : '<span style="color:var(--muted)">all settled ✓</span>';
     return `<div class="person"><div class="ph" data-who="${esc(p.name)}"><b>${esc(p.name || 'Not matched to a name')}</b><span class="st">${st} ${open ? '▲' : '▼'}</span></div>
@@ -1061,7 +1081,8 @@ function bindYear(d) {
 
 // ---------------------------------------------------------------- khởi động
 // Lần mở sau: hiện ngay dữ liệu lưu trên máy từ lần trước, rồi tải bản mới ở nền
-const CACHE_KEY = 'piggyCache1';
+const CACHE_KEY_ = 'piggyCache1';
+const cacheKey = () => CACHE_KEY_ + (W === 'vcb' ? ':vcb' : '');
 function applyInit(d) {
   S.cats = d.categories; S.recent = d.recent; S.ai = d.ai; S.people = d.people || [];
   $('peopleList').innerHTML = S.people.map(n => `<option value="${esc(n)}">`).join('');
@@ -1070,16 +1091,31 @@ function applyInit(d) {
   (d.months || []).forEach(setMonth);
   if (d.months && d.months[0]) { const keep = S.ym && S.ym !== S.cur && S.months[S.ym]; S.cur = d.months[0].ym; if (!keep) S.ym = S.cur; }
   renderRecent(); renderAll(); renderDrafts();
-  $('btnPhoto').textContent = S.ai ? '📷 Take / choose a photo' : '📷 Scanning needs an API key (see guide)';
+  $('btnPhoto').textContent = W === 'vcb' ? '📷 Scanning works in the Won wallet' : S.ai ? '📷 Take / choose a photo' : '📷 Scanning needs an API key (see guide)';
 }
 function syncing(on) { $('greet').classList.toggle('sync', on); }
-(async function init() {
+function showWallet() {
+  document.querySelectorAll('.wallet button').forEach(b => b.classList.toggle('on', b.dataset.w === W));
+  document.body.classList.toggle('vcb', W === 'vcb');
+}
+document.querySelectorAll('.wallet button').forEach(b => b.onclick = () => {
+  if (b.dataset.w === W) return;
+  W = b.dataset.w; GEN++;
+  try { localStorage.setItem('piggyWallet', W); } catch (e) {}
+  S.months = {}; S.recent = []; S.cats = {}; S.people = []; S.override = {}; S.person = {}; S.day = ''; S.filter = '';
+  Y.data = {}; Y.at = {}; Y.open = ''; Y.who = '';
+  boot();
+  if (document.getElementById('tab-year').classList.contains('on')) loadYear();
+});
+async function boot() {
+  const g = GEN;
+  showWallet();
   $('fDate').value = today();
   S.cur = S.ym = today().slice(0, 7);
   renderPay();
-  $('greet').textContent = GREETS[new Date().getDate() % GREETS.length];
+  $('greet').textContent = W === 'vcb' ? 'Vietcombank account · every đồng counts' : GREETS[new Date().getDate() % GREETS.length];
   let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
+  try { cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); } catch (e) {}
   if (cached && cached.categories) { try { applyInit(cached); } catch (e) { cached = null; } }
   if (!cached) renderAll();
   syncing(true);
@@ -1088,17 +1124,20 @@ function syncing(on) { $('greet').classList.toggle('sync', on); }
     for (let i = 0; i < 3; i++) { // nếu vừa lưu/xoá trong lúc đang tải thì tải lại để không mất khoản mới
       w = S.writes || 0;
       d = await call('getInitData');
+      if (g !== GEN) return;
       if ((S.writes || 0) === w) break;
     }
     applyInit(d);
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    try { localStorage.setItem(cacheKey(), JSON.stringify(d)); } catch (e) {}
   } catch (e) {
-    if (/invalid|key/i.test(e.message)) { try { localStorage.removeItem(CACHE_KEY); } catch (x) {} cached = null; }
+    if (g !== GEN) return;
+    if (/invalid|key/i.test(e.message)) { try { localStorage.removeItem(cacheKey()); } catch (x) {} cached = null; }
     if (cached) toast('Showing saved data · ' + e.message, true);
     else { $('home').innerHTML = `<div class="card">${emptyPig('Oops: ' + esc(e.message))}</div>`; toast(e.message, true); }
   }
   syncing(false);
-})();
+}
+boot();
 </script>
 </body>
 </html>
