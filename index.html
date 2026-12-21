@@ -104,6 +104,11 @@
   .cal .d .p { color: var(--in); line-height: 1.2; white-space: nowrap; font-weight: 700; }
   .cal .d .m { color: var(--out); line-height: 1.2; white-space: nowrap; font-weight: 700; }
   .cal .d .heat { position: absolute; inset: 0; background: var(--out); pointer-events: none; }
+  .cal .d .heat.in { background: var(--in); }
+  /* trang Overview: mỗi thẻ một viền màu riêng */
+  .ov { border-top: 4px solid var(--ov, var(--accent)); }
+  .ov.bal { --ov: var(--bal); background: linear-gradient(145deg, #fbe1e1, #fdf0f0 60%, #fff); }
+  .ov.bud { --ov: #f48fb1; } .ov.spend { --ov: var(--var); } .ov.cal-c { --ov: var(--sav); }
   .cal .d > span { position: relative; display: block; }
   .daybox { margin-top: 12px; }
 
@@ -428,6 +433,7 @@ const OUT_TYPES = ['Fixed Expenses', 'Variable Expenses', 'Savings', 'Debts'];
 // cùng bảng màu với biểu đồ tròn trên Dashboard
 const COLORS = ['#c2477a', '#e07aa3', '#f0a9c6', '#c75b12', '#ee9a5c', '#f6c39d', '#7a4fb3', '#a98bd6', '#2f6fb3', '#7fa8dc', '#1e8e5a', '#79c79f'];
 // thu nhập và tiết kiệm/nợ: màu xen kẽ khác hẳn nhau để dễ phân biệt
+const SPEND_COLORS = ['#c2477a', '#2f6fb3', '#e08a1e', '#16a2a2', '#8e44ad', '#7c9a1e', '#d2625a', '#5c6bc0', '#a0522d', '#e07aa3', '#3d4f5c', '#b8a99a'];
 const IN_COLORS = ['#2e7d4f', '#2f6fb3', '#e08a1e', '#8e44ad', '#16a2a2', '#d64575', '#7c9a1e', '#c0392b', '#5c6bc0', '#a0522d', '#3d4f5c', '#b8a99a'];
 const OTHER_COLORS = ['#2f6fb3', '#e08a1e', '#6e1239', '#16a2a2', '#b5507a', '#7a4fb3', '#4f0b28', '#7c9a1e', '#d64575', '#5c6bc0', '#a0522d', '#b8a99a'];
 const ICONS = [['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'], ['Gas', '🔥'], ['Internet', '🌐'], ['Mobile phone', '📱'],
@@ -548,7 +554,7 @@ function renderHome(m) {
   const rate = income + repaid > 0 ? Math.round((income + repaid - spent) / (income + repaid) * 100) : null;
   const planned = (m.lines || []).filter(l => l.type === 'Fixed Expenses' || l.type === 'Variable Expenses').reduce((a, l) => a + l.planned, 0);
   const living = m.byType['Fixed Expenses'] + m.byType['Variable Expenses'];
-  let h = `<div class="card hero">
+  let h = `<div class="card hero ov bal">
     <div class="lbl"><span>🐷 Left in your piggy bank</span>${rate === null ? '' : `<span class="pill ${rate < 0 ? 'bad' : ''}">${rate < 0 ? 'Spent more than earned' : 'Saved ' + rate + '%'}</span>`}</div>
     <div class="big num ${m.left < 0 ? 'neg' : ''}">${m.left < 0 ? '−' : ''}${won(Math.abs(m.left))} ₩</div>
     <div class="muted">Carried over from last month ${won(m.carry)} ₩</div>
@@ -559,8 +565,10 @@ function renderHome(m) {
     </div>${m.collected ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(m.collected)} ₩</b> (not income)</div>` : ''}${m.borrowed ? `<div class="muted repaid">🙏 Borrowed <b class="num" style="color:var(--in)">+${won(m.borrowed)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   if (m.isCurrent && planned > 0) {
     const pct = Math.min(100, living / planned * 100), over = living > planned;
-    h += `<div class="card"><h2>🎯 Monthly budget</h2>
-      <div class="bar" style="margin-top:10px"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>
+    // thanh đổi màu theo mức dùng: xanh < 50%, cam 50–90%, đỏ > 90%
+    const used = living / planned * 100, bcol = used > 90 ? 'var(--out)' : used >= 50 ? '#e08a1e' : 'var(--in)';
+    h += `<div class="card ov bud"><h2>🎯 Monthly budget</h2>
+      <div class="bar" style="margin-top:10px"><i style="width:${pct}%;background:${bcol}"></i></div>
       <div class="budget-row"><span class="num">${won(living)} / ${won(planned)} ₩</span>
       <span style="color:${over ? 'var(--out)' : 'var(--in)'}">${over ? 'Over by ' + won(living - planned) : won(planned - living) + ' left'}</span></div>
       <div class="foot">Fixed + variable spending vs. the plan in your Budget sheet</div></div>`;
@@ -569,10 +577,10 @@ function renderHome(m) {
   const isOut = S.mode === 'out';
   const src = isOut ? st.out : st.inc, total = isOut ? st.outTotal : st.inTotal;
   const items = Object.keys(src).map(c => ({ c, v: src[c].v, n: src[c].n })).sort((a, b) => b.v - a.v);
-  h += `<div class="card"><div class="seg"><button data-mode="out" class="out ${isOut ? 'on' : ''}">↑ Spending</button><button data-mode="in" class="in ${!isOut ? 'on' : ''}">↓ Income</button></div>`;
+  h += `<div class="card ov spend"><div class="seg"><button data-mode="out" class="out ${isOut ? 'on' : ''}">↑ Spending</button><button data-mode="in" class="in ${!isOut ? 'on' : ''}">↓ Income</button></div>`;
   if (!items.length) h += emptyPig(isOut ? 'No spending this month. Oink!' : 'No income yet this month');
   else {
-    const pal = isOut ? COLORS : IN_COLORS;
+    const pal = isOut ? SPEND_COLORS : IN_COLORS;
     h += donut(items, total, isOut ? 'Total spent' : 'Total income', pal);
     h += '<div class="cats">' + items.map((it, i) => {
       const col = pal[Math.min(i, pal.length - 1)], pct = total ? it.v / total * 100 : 0;
@@ -589,7 +597,7 @@ function renderHome(m) {
   }
   h += '</div>';
   // lịch
-  h += `<div class="card"><h2>📅 Money calendar</h2><div class="muted">Tap a day to see what happened</div>${calendar(m, st)}<div id="daybox" class="daybox">${dayBox(m)}</div></div>`;
+  h += `<div class="card ov cal-c"><h2>📅 Money calendar</h2><div class="muted">Tap a day to see what happened</div>${calendar(m, st)}<div id="daybox" class="daybox">${dayBox(m)}</div></div>`;
   $('home').innerHTML = h;
   $('home').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; renderHome(m); });
   $('home').querySelectorAll('.cats .c').forEach(r => r.onclick = () => { S.filter = r.dataset.cat; renderList(m); showTab('list'); });
@@ -618,7 +626,7 @@ function calendar(m, st) {
   const [y, mo] = m.ym.split('-').map(Number);
   const first = new Date(y, mo - 1, 1), n = new Date(y, mo, 0).getDate();
   const lead = (first.getDay() + 6) % 7; // thứ 2 đầu tuần
-  const max = Math.max(1, ...Object.values(st.days).map(d => d.out));
+  const max = Math.max(1, ...Object.values(st.days).map(d => d.out)), maxIn = Math.max(1, ...Object.values(st.days).map(d => d.in || 0));
   const t = today();
   let h = '<div class="cal">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<div class="wd">${w}</div>`).join('');
   for (let i = 0; i < lead; i++) h += '<div class="d empty"></div>';
@@ -626,7 +634,8 @@ function calendar(m, st) {
     const iso = `${m.ym}-${String(d).padStart(2, '0')}`, s = st.days[iso];
     const fut = iso > t;
     h += `<div class="d ${fut ? 'future' : ''} ${iso === t ? 'today' : ''} ${iso === S.day ? 'sel' : ''}" ${fut ? '' : `data-day="${iso}"`}>
-      ${s && s.out ? `<div class="heat" style="opacity:${(0.08 + 0.32 * s.out / max).toFixed(2)}"></div>` : ''}
+      ${s && s.in && s.in >= s.out ? `<div class="heat in" style="opacity:${(0.12 + 0.3 * s.in / maxIn).toFixed(2)}"></div>`
+        : s && s.out ? `<div class="heat" style="opacity:${(0.08 + 0.32 * s.out / max).toFixed(2)}"></div>` : ''}
       <span class="n">${d}</span>${s && s.in ? `<span class="p">+${short(s.in)}</span>` : ''}${s && s.out ? `<span class="m">−${short(s.out)}</span>` : ''}</div>`;
   }
   return h + '</div>';
