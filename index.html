@@ -565,8 +565,8 @@ function renderHome(m) {
     </div>${m.collected ? `<div class="muted repaid">↩️ Debt repaid to you <b class="num" style="color:var(--in)">+${won(m.collected)} ₩</b> (not income)</div>` : ''}${m.borrowed ? `<div class="muted repaid">🙏 Borrowed <b class="num" style="color:var(--in)">+${won(m.borrowed)} ₩</b> (not income)</div>` : ''}${PIG_SVG.replace('class="pig"', 'class="pig deco"')}</div>`;
   if (m.isCurrent && planned > 0) {
     const pct = Math.min(100, living / planned * 100), over = living > planned;
-    // thanh đổi màu theo mức dùng: xanh < 50%, cam 50–90%, đỏ > 90%
-    const used = living / planned * 100, bcol = used > 90 ? 'var(--out)' : used >= 50 ? '#e08a1e' : 'var(--in)';
+    // thanh hồng như viền thẻ; chỉ đỏ khi vượt ngân sách
+    const bcol = over ? 'var(--out)' : 'linear-gradient(90deg, #f9b8cf, #f48fb1)';
     h += `<div class="card ov bud"><h2>🎯 Monthly budget</h2>
       <div class="bar" style="margin-top:10px"><i style="width:${pct}%;background:${bcol}"></i></div>
       <div class="budget-row"><span class="num">${won(living)} / ${won(planned)} ₩</span>
