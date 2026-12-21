@@ -440,7 +440,7 @@ const COLORS = ['#c2477a', '#e07aa3', '#f0a9c6', '#c75b12', '#ee9a5c', '#f6c39d'
 const SPEND_COLORS = ['#c2477a', '#2f6fb3', '#e08a1e', '#16a2a2', '#8e44ad', '#7c9a1e', '#d2625a', '#5c6bc0', '#a0522d', '#e07aa3', '#3d4f5c', '#b8a99a'];
 const IN_COLORS = ['#2e7d4f', '#2f6fb3', '#e08a1e', '#8e44ad', '#16a2a2', '#d64575', '#7c9a1e', '#c0392b', '#5c6bc0', '#a0522d', '#3d4f5c', '#b8a99a'];
 const OTHER_COLORS = ['#2f6fb3', '#e08a1e', '#6e1239', '#16a2a2', '#b5507a', '#7a4fb3', '#4f0b28', '#7c9a1e', '#d64575', '#5c6bc0', '#a0522d', '#b8a99a'];
-const ICONS = [['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'], ['Gas', '🔥'], ['Internet', '🌐'], ['Mobile phone', '📱'],
+const ICONS = [['Brother', '👦'], ['Family support', '👵'], ['Transfered from Korea', '💸'], ['Shipping cost', '📦'], ['Financial support', '🤗'], ['Purchase Refund', '↩️'], ['Price differential', '💱'], ['Room fee', '🏠'], ['Electricity', '💡'], ['Water', '💧'], ['Gas', '🔥'], ['Internet', '🌐'], ['Mobile phone', '📱'],
   ['National insurance', '🩺'], ['Transfer money', '💸'], ['Transportation', '🚌'], ['Groceries support', '🧺'], ['Groceries', '🛒'],
   ['Eating out', '🍜'], ['Coffee', '☕'], ['Household', '🧴'], ['Personal care', '💄'], ['Entertainment', '🎬'], ['Study', '📚'],
   ['Gift', '🎁'], ['Hospital', '💊'], ['Handmade', '🧶'], ['Travel', '✈️'], ['Freelance Work - buy', '🧾'], ['Salary', '💼'],
@@ -456,7 +456,7 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = c => (ICONS.find(([k]) => String(c).indexOf(k) === 0) || ICONS.find(([k]) => String(c).indexOf(k) >= 0) || [0, '•'])[1];
 const nice = c => String(c).replace(/\s*\(.*\)\s*$/, '');
-const typeOfTx = t => (S.M && S.M.typeOf[t.category]) || String(t.type || '').trim();
+const typeOfTx = t => (W === 'vcb' && String(t.type || '').trim()) || (S.M && S.M.typeOf[t.category]) || String(t.type || '').trim();
 /** in: thu nhập thật · collect: thu nợ hoặc đi vay (tiền vào, không phải thu nhập) · carry: mang sang · out: chi ra */
 const kind = t => t.category === CARRY ? 'carry' : t.category === COLLECT || t.category === BORROW ? 'collect' : typeOfTx(t) === 'Income' ? 'in' : 'out';
 
