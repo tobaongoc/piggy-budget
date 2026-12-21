@@ -277,6 +277,7 @@
   <button data-tab="scan"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan</button>
 </nav>
 <div id="toast"></div>
+<datalist id="peopleList"></datalist>
 
 <script>
 // ===================================================================== GUESS-START
@@ -403,7 +404,18 @@ const Guess = (() => {
 // ===================================================================== GUESS-END
 
 const S = { cats: {}, M: null, recent: [], ai: false, pay: '', aiCache: {}, override: {}, scan: null,
-  ym: '', cur: '', months: {}, mode: 'out', day: '', filter: '' };
+  ym: '', cur: '', months: {}, mode: 'out', day: '', filter: '', people: [], person: {} };
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const DEBT_CATS = ['Lend money', 'Collect debt', 'Borrow money', 'Personal Loans', 'Student Loans'];
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').trim();
+/** Tên người của một khoản nợ: bạn gõ, hoặc tên trong bảng nợ có sẵn trong chi tiết. */
+const personOf = d => d.key in S.person ? S.person[d.key] : (S.people.find(n => plain(d.details).toLowerCase().indexOf(n.toLowerCase()) >= 0) || '');
+function personHint(d) {
+  const p = cap(plain(personOf(d)));
+  if (!p) return '<span style="color:var(--warn)">No name: will show under "Not matched" in Debts</span>';
+  const known = S.people.some(n => n.toLowerCase() === p.toLowerCase());
+  return known ? `🤝 Counted for <b>${esc(p)}</b>` : `✨ <b>${esc(p)}</b> is new: will be added to the debt tracker`;
+}
 const TYPE_VI = { 'Income': 'Income', 'Fixed Expenses': 'Fixed', 'Variable Expenses': 'Variable', 'Savings': 'Savings', 'Debts': 'Debts / lending' };
 const PAYS = [['', 'Card'], ['Point', 'Point'], ['Voucher', 'Voucher'], ['Cash', 'Cash']];
 const CONF_VI = { high: 'sure', medium: 'likely', low: 'unsure', ai: 'AI guess', manual: 'your pick' };
@@ -701,11 +713,18 @@ function renderDrafts() {
     return `<div class="draft ${err ? 'bad' : ''}">
       <div class="top2"><b>${d.category ? icon(d.category) + ' ' : ''}${esc(d.details || '…')}</b><span class="amt num ${inc ? 'in' : ''}">${d.amount > 0 ? (inc ? '+' : '−') + won(d.amount) + ' ₩' : '?'}</span></div>
       <select data-key="${esc(d.key)}">${catOptions(d.category)}</select>
+      ${DEBT_CATS.indexOf(d.category) >= 0 ? `<input data-pkey="${esc(d.key)}" list="peopleList" placeholder="Who? (e.g. ${esc(S.people[0] || 'Tien')})" value="${esc(personOf(d))}" autocomplete="off" style="margin-top:8px;padding:8px 10px;font-size:14px">
+      <div class="meta" data-phint="${esc(d.key)}">${personHint(d)}</div>` : ''}
       <div class="meta">${esc(d.date)}${d.type ? ' · ' + esc(TYPE_VI[d.type]) : ''}
         ${d.category ? `<span class="tag ${d.conf === 'ai' ? 'ai' : d.conf === 'manual' ? 'high' : d.conf}">${CONF_VI[d.conf] || ''}</span>` : ''}
         ${err ? ` · <span style="color:var(--out)">${err}</span>` : ''}</div>
     </div>`;
   }).join('');
+  $('drafts').querySelectorAll('[data-pkey]').forEach(inp => inp.oninput = () => {
+    S.person[inp.dataset.pkey] = inp.value;
+    const d = ds.find(x => x.key === inp.dataset.pkey), h = $('drafts').querySelector(`[data-phint="${CSS.escape(inp.dataset.pkey)}"]`);
+    if (d && h) h.innerHTML = personHint(d);
+  });
   $('drafts').querySelectorAll('select').forEach(sel => sel.onchange = () => {
     if (sel.value) S.override[sel.dataset.key] = sel.value; else delete S.override[sel.dataset.key];
     renderDrafts();
@@ -744,14 +763,17 @@ $('btnSave').onclick = async () => {
   const ds = drafts();
   if (!ds.length || ds.some(draftError)) return toast('Please check the lines in red', true);
   const note = $('fNote').value;
-  const txs = ds.map(d => ({ date: d.date, type: d.type, category: d.category, amount: d.amount, details: d.details, note, payment: S.pay }));
+  const txs = ds.map(d => ({ date: d.date, type: d.type, category: d.category, amount: d.amount, details: d.details, note, payment: S.pay,
+    person: DEBT_CATS.indexOf(d.category) >= 0 ? plain(personOf(d)) : '' }));
   busy($('btnSave'), true, 'Saving…');
   try {
     const r = await call('addTransactions', txs);
-    txs.forEach((t, i) => { t.id = r.ids[i]; addRecent(t); S.M.add(t.details, t.category, 1); });
+    txs.forEach((t, i) => { t.id = r.ids[i]; if (r.details) t.details = r.details[i]; addRecent(t); S.M.add(t.details, t.category, 1); });
+    if (r.people) { S.people = r.people; $('peopleList').innerHTML = S.people.map(n => `<option value="${esc(n)}">`).join(''); }
     afterSave(txs, r.month);
-    $('quick').value = ''; $('fNote').value = ''; S.override = {};
-    toast(r.saved > 1 ? `Saved ${r.saved} items 🐷` : `Saved ${won(txs[0].amount)} ₩ · ${nice(txs[0].category)} 🐷`);
+    $('quick').value = ''; $('fNote').value = ''; S.override = {}; S.person = {};
+    if (r.warning) toast(r.warning, true);
+    else toast(r.saved > 1 ? `Saved ${r.saved} items 🐷` : `Saved ${won(txs[0].amount)} ₩ · ${nice(txs[0].category)} 🐷`);
   } catch (e) { toast(e.message, true); }
   busy($('btnSave'), false);
   renderDrafts();
@@ -1022,7 +1044,8 @@ function bindYear(d) {
 // Lần mở sau: hiện ngay dữ liệu lưu trên máy từ lần trước, rồi tải bản mới ở nền
 const CACHE_KEY = 'piggyCache1';
 function applyInit(d) {
-  S.cats = d.categories; S.recent = d.recent; S.ai = d.ai;
+  S.cats = d.categories; S.recent = d.recent; S.ai = d.ai; S.people = d.people || [];
+  $('peopleList').innerHTML = S.people.map(n => `<option value="${esc(n)}">`).join('');
   S.M = Guess.build(d.history, d.categories);
   S.months = {};
   (d.months || []).forEach(setMonth);
